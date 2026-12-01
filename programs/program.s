@@ -61,27 +61,31 @@
 ;     STA $8818       ; Volume = 15
 ;     jmp $c03a       ; sys_exit
 
-VIA_BASE = $8000    ; Base address of the 6522 VIA
-; VIA Register Offsets:
-IFR      = VIA_BASE + $D   ; Interrupt Flag Register
-IER      = VIA_BASE + $E   ; Interrupt Enable Register
-ACR      = VIA_BASE + $B   ; Auxiliary Control Register
-T1C_L    = VIA_BASE + $4   ; Timer 1 Counter Low
-T1C_H    = VIA_BASE + $5   ; Timer 1 Counter High
-T1L_L    = VIA_BASE + $4   ; Timer 1 Latch Low (same as T1C_L)
-T1L_H    = VIA_BASE + $5   ; Timer 1 Latch High (same as T1C_H)
 
-Setup60HzTimer:		    ; 1Mhz system clock needs VIA T1 at ~8331
-    SEI                 ; Disable interrupt
-    LDA #$C0            ; Enable VIA T1 interrupt 
-    STA IER             ; 
-    LDA #$E0            ; Set ACR for T1 
-    STA ACR             ; 
-    LDA #$F6            ; Low byte for 8331
-    STA T1L_L           ; 
-    LDA #$3B            ; High byte for 8331
-    STA T1L_H           ; Timer start
-    CLI                 ; Turn on interrupt
+; -----------------
+
+
+; VIA_BASE = $8000    ; Base address of the 6522 VIA
+; ; VIA Register Offsets:
+; IFR      = VIA_BASE + $D   ; Interrupt Flag Register
+; IER      = VIA_BASE + $E   ; Interrupt Enable Register
+; ACR      = VIA_BASE + $B   ; Auxiliary Control Register
+; T1C_L    = VIA_BASE + $4   ; Timer 1 Counter Low
+; T1C_H    = VIA_BASE + $5   ; Timer 1 Counter High
+; T1L_L    = VIA_BASE + $4   ; Timer 1 Latch Low (same as T1C_L)
+; T1L_H    = VIA_BASE + $5   ; Timer 1 Latch High (same as T1C_H)
+
+; Setup60HzTimer:		    ; 1Mhz system clock needs VIA T1 at ~8331
+;     SEI                 ; Disable interrupt
+;     LDA #$C0            ; Enable VIA T1 interrupt 
+;     STA IER             ; 
+;     LDA #$E0            ; Set ACR for T1 
+;     STA ACR             ; 
+;     LDA #$F6            ; Low byte for 8331
+;     STA T1L_L           ; 
+;     LDA #$3B            ; High byte for 8331
+;     STA T1L_H           ; Timer start
+;     CLI                 ; Turn on interrupt
     
-loopforever:
-    JMP loopforever     ; Loop forever
+; loopforever:
+;     JMP loopforever     ; Loop forever

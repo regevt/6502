@@ -1,5 +1,5 @@
 import subprocess
-import pyperclip
+# import pyperclip
 
 
 def run_process_and_print_output(command):
@@ -14,11 +14,11 @@ def run_process_and_print_output(command):
 
 
 code = run_process_and_print_output(
-    "hexdump -v  -e '16/1 \"%02X \" \"\n\"' ./programs/MontyOnTheRun.bin | awk '{print toupper($0)}'"
+    "hexdump -v  -e '16/1 \"%02X \" \"\n\"' ./programs/sd_test.bin | awk '{print toupper($0)}'"
 )
 
 with open("waz.txt", "w") as f:
     code += "0400 R\n"
     f.write(code)
 
-pyperclip.copy(code)
+# pyperclip.copy(code)

@@ -1,350 +1,479 @@
-.setcpu "65C02"
-        ; Boot ROM for 6502 computer. Provides shell which can access test programs.
+; Boot ROM for 6502 computer. Provides shell which can access test programs.
 
 .include "hardware/speaker.s"
 .include "hardware/acia.s"
 .include "hardware/via.s"
-.include "hardware/keyboard.s"
-
-        ; .include "hardware/vga.s"
 
 .segment "BSS"
 shell_cmd_id: .res 1
 shell_cmd_tmp: .res 1
 shell_buffer_used: .res 1
 shell_buffer: .res 64
-
 .segment "CODE"
 
-XAML  = $24                            ; Last "opened" location Low
-XAMH  = $25                            ; Last "opened" location High
-STL   = $26                            ; Store address Low
-STH   = $27                            ; Store address High
-L     = $28                            ; Hex value parsing Low
-H     = $29                            ; Hex value parsing High
-YSAV  = $2A                            ; Used to see if hex value is given
-MODE  = $2B                            ; $00=XAM, $7F=STOR, $AE=BLOCK XAM
+reset:
+  ; Computer setup
+  ldx #$ff
+  txs
+  cli
+  jsr acia_setup
 
-IN    = $0200                          ; Input buffer
+  ; Print welcome message
+  jsr shell_newline
+  ldx #0
+@shell_welcome_char:
+  lda shell_welcome, X
+  beq @shell_welcome_done
+  jsr acia_print_char
+  inx
+  jmp @shell_welcome_char
+@shell_welcome_done:
+jsr shell_newline
 
-IS_FROM_IRQ = $7F01
+shell_next_command:
+  ; Clear buffer
+  lda #0
+  sta shell_buffer_used
+  ; Show prompt
+  ldx #0
+@shell_prompt_char:
+  lda shell_prompt, X
+  beq @shell_prompt_done
+  jsr acia_print_char
+  inx
+  jmp @shell_prompt_char
+@shell_prompt_done:
 
-VGA_OE      = %00000001
-KB_OE       = %00000010
-PB_DISABLE_ALL = KB_OE | VGA_OE         ; both OEs disabled (high)
+shell_next_char:
+  ; receive char
+  jsr acia_recv_char
+  sta shell_cmd_tmp   ; possible future use
+  cmp #$0d            ; return key pressed?
+  beq @run_command    ; run the command
+  ; TODO check for ASCII printable, backspace etc
+  ; regular ascii char - save to buffer
+  ldx shell_buffer_used
+  sta shell_buffer, X
+  inx
+  stx shell_buffer_used
+  ; print char
+  jsr acia_print_char
+  jmp shell_next_char
+@run_command:
+  jsr shell_newline
+  ; set command ID to 0
+  ldx shell_buffer_used
+  cpx #0
+  beq @no_command
+  lda #0
+  sta shell_cmd_id
+@test_command_next:
+  ldx shell_cmd_id              ; any more commands to compare?
+  cpx built_in_count
+  bcs @command_not_found        ; no more commands to compare
+  jsr shell_command_test
+  inc shell_cmd_id
+  jmp @test_command_next
+@no_command:                    ; pressed enter with nothing at the prompt
+  jmp shell_next_command
 
-PORT_INPUT  = %00000000
-PORT_OUTPUT = %11111111
+@command_not_found:
+  ; Print not found message
+  ldx #0
+@shell_not_found_char:
+  lda shell_not_found, X
+  beq @shell_not_found_done
+  jsr acia_print_char
+  inx
+  jmp @shell_not_found_char
+@shell_not_found_done:
+  jsr shell_newline
+  jmp shell_next_command
 
-RESET:
-                ; Configure VIA CA1 interrupt on positive edge
-                LDA #%00000001   ; CA1 positive edge
-                STA VIA_PCR
+; if command number shell_cmd_id is the one in shell_buffer then run it, oherwise return
+shell_command_test:          
+  ldx shell_cmd_id            ; id of this command
+  lda built_in_cmd_offsets, X ; start character of this command name in built_in_cmd
+  tax                         ; x is index for next character in built_in_cmd
+  ldy #0                      ; y is index for next character in shell_buffer
+@nextchar:
+  tya                         ; check for end of shell command
+  cmp shell_buffer_used
+  bcs @shell_command_end
+  lda shell_buffer, Y         ; next char in shell_buffer
+  cmp #32                     ; check for separator between shell command and arg
+  beq @shell_command_end
+  sta shell_cmd_tmp           ; store to fixed addr for next computation
+  lda built_in_cmd, X         ; next char in built_in_cmd
+  cmp #0                      ; check for null
+  beq @command_not_match      ; command we are checking has ended, user command has not
+  cmp shell_cmd_tmp           ; check for char is equal
+  bne @command_not_match
+  inx
+  iny
+  jmp @nextchar
+@shell_command_end:           ; user command ended
+  lda built_in_cmd, X         ; next char of command we are checking against
+  cmp #0                      ; if we read a null here it is a match
+  beq @command_match          ; command we are checking also ended
+@command_not_match:
+  rts
+@command_match:               ; run the command
+  lda shell_cmd_id            ; Get command ID, multiply by 2, jump to it.
+  asl                         ; Multiply by 2 - mem address is 2 bytes
+  tax
+  jmp (built_in_main, X) ; jump to this main method
 
-                ; enable interrupt
-                LDA #%10000010
-                ; lda #$c2                     ; IRQ ON, T1 ON, CA1 ON
-                STA VIA_IER
+shell_not_found: .asciiz "Command not found"
+shell_welcome: .asciiz "65C02 Computer Ready"
+shell_prompt: .asciiz "# "
 
-                ; Port directions
-                LDA #PORT_OUTPUT
-                STA VIA_DDRB          ; Port B = outputs (control lines / OEs)
-                LDA #PORT_OUTPUT
-                STA VIA_DDRA          ; Default Port A = outputs (VGA data)
+shell_newline:
+  lda #$0d
+  jsr acia_print_char
+  lda #$0a
+  jsr acia_print_char
+  rts
 
-                ; Ensure both shared-bus devices are disabled initially (avoid contention)
-                LDA #0
-                STA VIA_PORTB
-                STA VIA_PORTA
+sys_exit:  ; Jump here to hand control back to shell
+  ldx #$ff ; Discard stack
+  txs
+  cli
+  jmp shell_next_command
 
-                ; lda #$C0 				   ; Timer 1 in continuous mode, PB7 output
-                ; STA VIA_ACR
-                ; lda #$0
-                ; STA VIA_T1C_L
-                ; lda #$3c
-                ; STA VIA_T1C_H
+;
+; Built-in command table
+;
+built_in_count: .byte 6
+built_in_cmd_offsets:
+.byte 0
+.byte 5
+.byte 11
+.byte 14
+.byte 22
+.byte 26
 
-                LDA #$00
-                STA kb_flags
-                STA kb_wptr
-                STA kb_rptr
+built_in_cmd:
+.asciiz "echo"
+.asciiz "hello"
+.asciiz "rx"
+.asciiz "irqtest"
+.asciiz "run"
+.asciiz "dump"
 
-                ; globally enable interrupts on the CPU
-                CLI
+built_in_main:
+.word shell_echo_main
+.word shell_hello_main
+.word shell_rx_main
+.word shell_irqtest_main
+.word shell_run_main
+.word shell_dump_main
 
-                LDA     #$1F            ; 8-N-1, 19200 baud.
-                STA     ACIA_CONTROL
-                LDA     #$0B            ; No parity, no echo, no interrupts.
-                STA     ACIA_COMMAND
-                LDA     #$1B            ; Begin with escape.
+;
+; Built-in command: echo
+;
+shell_echo_main:
+  ldx #5
+  
+@shell_echo_char:
+  lda shell_buffer, X
+  jsr acia_print_char
+  inx
+  cpx shell_buffer_used
+  bcs @shell_echo_done
+  jmp @shell_echo_char
+@shell_echo_done:
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
 
-                JMP     NOTCR
+;
+; Built-in command: hello
+;
+shell_hello_main:
+  ldx #0
+@hello_char:
+  lda hello_world, X
+  beq @hello_done
+  jsr acia_print_char
+  inx
+  jmp @hello_char
+@hello_done:
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
 
-KEYBOARD_INPUT:
-                LDX     kb_rptr
-                LDA     kb_buffer, X
-                STA     IN, Y
-                INC     kb_rptr
-                JMP     NEXTCHAR_COTINUE
-NOTCR:
-                CMP     #$08           ; Backspace key?
-                BEQ     BACKSPACE      ; Yes.
-                CMP     #$1B           ; ESC?
-                BEQ     ESCAPE         ; Yes.
-                INY                    ; Advance text index.
-                BPL     NEXTCHAR       ; Auto ESC if line longer than 127.
+hello_world: .asciiz "Hello, world"
 
-ESCAPE:
-                LDA     #$5C           ; "\".
-                JSR     ECHO           ; Output it.
+;
+; Built-in command: rx
+; recives a file over XMODEM protocol, and loads it into memory
+USER_PROGRAM_START = $0400   ; Address for start of user programs
+USER_PROGRAM_WRITE_PTR = $00 ; ZP address for writing user program
 
-GETLINE:
-                LDA     #$0D           ; Send CR
-                JSR     ECHO
+shell_rx_main:
+  ; Set pointers
+  lda #<USER_PROGRAM_START   ; Low byte first
+  sta USER_PROGRAM_WRITE_PTR
+  lda #>USER_PROGRAM_START   ; High byte next
+  sta USER_PROGRAM_WRITE_PTR + 1
+  ; Delay so that we can set up file send
+  lda #1                     ; wait ~1 second
+  jsr shell_rx_sleep_seconds
+  ; NAK, ACK once
+@shell_block_nak:
+  lda #$15                  ; NAK gets started
+  jsr acia_print_char
+  lda SPEAKER               ; Click each time we send a NAK or ACK
+  jsr shell_rx_receive_with_timeout  ; Check in loop w/ timeout
+  bcc @shell_block_nak     ; Not received yet
+  cmp #$01                 ; If we do have char, should be SOH
+  bne @shell_rx_fail       ; Terminate transfer if we don't get SOH
+@shell_rx_block:
+  ; Receive one block
+  jsr acia_recv_char       ; Block number
+  jsr acia_recv_char       ; Inverse block number
+  ldy #0                   ; Start at char 0
+@shell_rx_char:
+  jsr acia_recv_char
+  sta (USER_PROGRAM_WRITE_PTR), Y
+  iny
+  cpy #128
+  bne @shell_rx_char
+  jsr acia_recv_char      ; Checksum - TODO verify this and jump to shell_block_nak to repeat if not matching
+  lda #$06                ; ACK the packet
+  jsr acia_print_char
+  lda SPEAKER             ; Click each time we send a NAK or ACK
+  jsr acia_recv_char
+  cmp #$04                ; EOT char, no more blocks
+  beq @shell_rx_done
+  cmp #$01                ; SOH char, next block on the way
+  bne @shell_block_nak    ; Anything else fail transfer
+  lda USER_PROGRAM_WRITE_PTR  ; This next part moves write pointer along by 128 bytes
+  cmp #$00
+  beq @block_half_advance
+  lda #$00                ; If low byte != 0, set to 0 and inc high byte
+  sta USER_PROGRAM_WRITE_PTR
+  inc USER_PROGRAM_WRITE_PTR + 1
+  jmp @shell_rx_block
+@block_half_advance:      ; If low byte = 0, set it to 128
+  lda #$80
+  sta USER_PROGRAM_WRITE_PTR
+  jmp @shell_rx_block
+@shell_rx_done:
+  lda #$6                 ; ACK the EOT as well.
+  jsr acia_print_char
+  lda SPEAKER             ; Click each time we send a NAK or ACK
+  lda #1                  ; wait a moment (printing does not work otherwise..)
+  jsr shell_rx_sleep_seconds
+; jsr shell_rx_print_user_program
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
+@shell_rx_fail:
+  lda #1
+  jmp sys_exit
 
-                LDY     #$01           ; Initialize text index.
-BACKSPACE:      DEY                    ; Back up text index.
-                BMI     GETLINE        ; Beyond start of line, reinitialize.
-                
-NEXTCHAR:
-                SEI
-                LDA     kb_rptr
-                CMP     kb_wptr
-                CLI
-                BNE     KEYBOARD_INPUT
-                LDA     ACIA_STATUS    ; Check status.
-                AND     #$08           ; Key ready?
-                BEQ     NEXTCHAR       ; Loop until ready.
-                LDA     ACIA_DATA      ; Load character. B7 will be '0'.
-                STA     IN, Y
-NEXTCHAR_COTINUE:
-                JSR     ECHO           ; Display character.
-                CMP     #$0D           ; CR?
-                BNE     NOTCR          ; No.
-                LDY     #$FF           ; Reset text index.
-                LDA     #$00           ; For XAM mode.
-                TAX                    ; X=0.
-SETBLOCK:
-                ASL
-SETSTOR:
-                ASL                    ; Leaves $7B if setting STOR mode.
-                STA     MODE           ; $00 = XAM, $74 = STOR, $B8 = BLOK XAM.
-BLSKIP:
-                INY                    ; Advance text index.
-NEXTITEM:
-                LDA     IN,Y           ; Get character.
-                CMP     #$0D           ; CR?
-                BEQ     GETLINE        ; Yes, done this line.
-                CMP     #$2E           ; "."?
-                BCC     BLSKIP         ; Skip delimiter.
-                BEQ     SETBLOCK       ; Set BLOCK XAM mode.
-                CMP     #$3A           ; ":"?
-                BEQ     SETSTOR        ; Yes, set STOR mode.
-                CMP     #$52           ; "R"?
-                BEQ     RUN            ; Yes, run user program.
-                STX     L              ; $00 -> L.
-                STX     H              ;    and H.
-                STY     YSAV           ; Save Y for comparison
+; Like acia_recv_char, but terminates after a short time if nothing is received
+shell_rx_receive_with_timeout:
+  ldy #$ff
+@y_loop:
+  ldx #$ff
+@x_loop:
+  lda ACIA_STATUS              ; check ACIA status in inner loop
+  and #$08                     ; mask rx buffer status flag
+  bne @rx_got_char
+  dex
+  cpx #0
+  bne @x_loop
+  dey
+  cpy #0
+  bne @y_loop
+  clc                          ; no byte received in time
+  rts
+@rx_got_char:
+  lda ACIA_RX                  ; get byte from ACIA data port
+  sec                          ; set carry bit
+  rts
 
-NEXTHEX:
-                LDA     IN,Y           ; Get character for hex test.
-                EOR     #$30           ; Map digits to $0-9.
-                CMP     #$0A           ; Digit?
-                BCC     DIG            ; Yes.
-                ADC     #$88           ; Map letter "A"-"F" to $FA-FF.
-                CMP     #$FA           ; Hex letter?
-                BCC     NOTHEX         ; No, character not hex.
-DIG:
-                ASL
-                ASL                    ; Hex digit to MSD of A.
-                ASL
-                ASL
+shell_rx_sleep_seconds: ; sleep for 0-63 seconds (approx)
+  pha                   ; save registers
+  phx
+  phy
+  asl                   ; multiply A by 4, outer loop is approx 250ms.
+  asl
+@a_loop:
+  cmp #0                ; stop if A is 0 (outer loop)
+  beq @end
+  ldy #$ff              ; start Y at 255 and decrement (middle loop)
+@y_loop:
+  ldx #$ff
+@x_loop:                ; start Y at 255 and decrement (inner loop)
+  dex
+  cpx #0
+  bne @x_loop           ; end inner loop
+  dey
+  cpy #0
+  bne @y_loop           ; end middle loop
+  dec                   ; decrement A and repeat
+  jmp @a_loop           ; end outer loop
+@end:
+  ply                   ; restore registers
+  plx
+  pla
+  rts
 
-                LDX     #$04           ; Shift count.
-HEXSHIFT:
-                ASL                    ; Hex digit left, MSB to carry.
-                ROL     L              ; Rotate into LSD.
-                ROL     H              ; Rotate into MSD's.
-                DEX                    ; Done 4 shifts?
-                BNE     HEXSHIFT       ; No, loop.
-                INY                    ; Advance text index.
-                BNE     NEXTHEX        ; Always taken. Check next character for hex.
+; test routine tp show what is being received over serial.
+; receive bytes from ACIA, and echo them back in hex until Ctrl+C is pressed
+shell_rx_print_chars:
+  ldx #26               ; Number of hex digits per line, fills 80 chars
+@next_byte:
+  phx
+  jsr acia_recv_char    ; get char
+  cmp #$03              ; Ctrl+C?
+  beq @done
+  jsr hex_print_byte    ; print as hex (2 digits)
+  lda #$20              ; space between chars
+  jsr acia_print_char
+  plx
+  dex
+  cpx #0
+  bne @next_byte        ; loop until x is 0
+  jsr shell_newline     ; line break
+  jmp shell_rx_print_chars
+@done:
+  plx
+  jsr shell_newline     ; line break
+  rts
 
-NOTHEX:
-                CPY     YSAV           ; Check if L, H empty (no hex digits).
-                BEQ     ESCAPE         ; Yes, generate ESC sequence.
+; Jump into user program
+shell_run_main:
+  jmp USER_PROGRAM_START
 
-                BIT     MODE           ; Test MODE byte.
-                BVC     NOTSTOR        ; B6=0 is STOR, 1 is XAM and BLOCK XAM.
+; Dump memory
+shell_dump_main:
+  jsr shell_rx_print_user_program
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
 
-                LDA     L              ; LSD's of hex data.
-                STA     (STL,X)        ; Store current 'store index'.
-                INC     STL            ; Increment store index.
-                BNE     NEXTITEM       ; Get next item (no carry).
-                INC     STH            ; Add carry to 'store index' high order.
-TONEXTITEM:     JMP     NEXTITEM       ; Get next command item.
+shell_rx_print_user_program: ; Print the first 255 bytes of uploaded user program
+  ldy #0
+@user_program_line:
+  jsr shell_newline
+  ldx #16               ; Number of hex digits per line
+@user_program_char:
+  lda USER_PROGRAM_START, Y
+  phx
+  jsr hex_print_byte    ; Print the char (clobbers X)
+  plx
+  lda #$20              ; space between chars
+  jsr acia_print_char
+  iny
+  cpy #0                ; Wrap-around at 255 bytes
+  beq @user_program_done
+  dex
+  cpx #0
+  bne @user_program_char
+  jmp @user_program_line
+@user_program_done:
+  rts
 
-RUN:
-                JMP     (XAML)         ; Run at current XAM index.
+; Set up a timer to trigger an IRQ
+IRQ_CONTROLLER = $8C00
 
-NOTSTOR:
-                BMI     XAMNEXT        ; B7 = 0 for XAM, 1 for BLOCK XAM.
+; Some values to help us debug
+DEBUG_LAST_INTERRUPT_INDEX = $00
+DEBUG_INTERRUPT_COUNT = $01
 
-                LDX     #$02           ; Byte count.
-SETADR:         LDA     L-1,X          ; Copy hex data to
-                STA     STL-1,X        ;  'store index'.
-                STA     XAML-1,X       ; And to 'XAM index'.
-                DEX                    ; Next of 2 bytes.
-                BNE     SETADR         ; Loop unless X = 0.
+shell_irqtest_main:
+  lda #$ff              ; set interrupt index to dummy value (so we can see if it's not being overridden)
+  sta DEBUG_LAST_INTERRUPT_INDEX
+  lda #$00              ; reset interrupt counter
+  sta $01
+  ; setup for via
+  lda #%00000000        ; set ACR. first two bits = 00 is one-shot for T1
+  sta VIA_ACR
+  lda #%11000000        ; enable VIA interrupt for T1
+  sta VIA_IER
+  sei                   ; enable IRQ at CPU - normally off in this code
+  ; set up a timer at ~65535 clock pulses.
+  lda #$ff              ; set T1 low-order counter
+  sta VIA_T1C_L
+  lda #$ff              ; set T1 high-order counter
+  sta VIA_T1C_H
+  wai                   ; wait for interrupt
+  ; reset for via
+  cli                   ; disable IRQ at CPU - normally off in this code
+  lda #%01000000        ; disable VIA interrupt for T1
+  ; Print out which interrupt was used, should be 02 if irq1_isr ran
+  lda DEBUG_LAST_INTERRUPT_INDEX
+  jsr hex_print_byte
+  jsr shell_newline
+  ; print number of times interrupt ran, should be 01 if it only ran once
+  lda DEBUG_INTERRUPT_COUNT
+  jsr hex_print_byte
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
+;
+;fake_irq:
+;  ldx IRQ_CONTROLLER        ; read interrupt controller to find highest-priority interrupt to service
+;  jmp (isr_jump_table, X)   ; jump to matching service routine
 
-NXTPRNT:
-                BNE     PRDATA         ; NE means no address to print.
-                LDA     #$0D           ; CR.
-                JSR     ECHO           ; Output it.
-                LDA     XAMH           ; 'Examine index' high-order byte.
-                JSR     PRBYTE         ; Output it in hex format.
-                LDA     XAML           ; Low-order 'examine index' byte.
-                JSR     PRBYTE         ; Output it in hex format.
-                LDA     #$3A           ; ":".
-                JSR     ECHO           ; Output it.
+hex_print_byte:               ; print accumulator as two ascii digits (hex)
+  pha                         ; store byte for later
+  lsr                         ; shift out lower nibble
+  lsr
+  lsr
+  lsr
+  tax
+  lda hex_chars, X            ; convert 0-15 to ascii char for hex digit
+  jsr acia_print_char         ; print upper nibble
+  pla                         ; retrieve byte again
+  and #$0f                    ; mask out upper nibble
+  tax
+  lda hex_chars, X            ; convert 0-15 to ascii char for hex digit
+  jsr acia_print_char         ; print lower nibble
+  rts
+hex_chars: .byte '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'
 
-PRDATA:
-                LDA     #$20           ; Blank.
-                JSR     ECHO           ; Output it.
-                LDA     (XAML,X)       ; Get data byte at 'examine index'.
-                JSR     PRBYTE         ; Output it in hex format.
-XAMNEXT:        STX     MODE           ; 0 -> MODE (XAM mode).
-                LDA     XAML
-                CMP     L              ; Compare 'examine index' to hex data.
-                LDA     XAMH
-                SBC     H
-                BCS     TONEXTITEM     ; Not less, so no more data to output.
+irq1_isr:                        ; interrupt routine for VIA
+  stx DEBUG_LAST_INTERRUPT_INDEX ; store interrupt index for debugging
+  ldx VIA_T1C_L                  ; clear IFR bit 6 on VIA (side-effect of reading T1 low-order counter)
+  jmp irq_return
 
-                INC     XAML
-                BNE     MOD8CHK        ; Increment 'examine index'.
-                INC     XAMH
+nop_isr:                         ; interrupt routine for anything else
+  stx DEBUG_LAST_INTERRUPT_INDEX ; store interrupt index for debugging
+  jmp irq_return
 
-MOD8CHK:
-                LDA     XAML           ; Check low-order 'examine index' byte
-                AND     #$07           ; For MOD 8 = 0
-                BPL     NXTPRNT        ; Always taken.
-
-PRBYTE:
-                PHA                    ; Save A for LSD.
-                LSR
-                LSR
-                LSR                    ; MSD to LSD position.
-                LSR
-                JSR     PRHEX          ; Output hex digit.
-                PLA                    ; Restore A.
-
-PRHEX:
-                AND     #$0F           ; Mask LSD for hex print.
-                ORA     #$30           ; Add "0".
-                CMP     #$3A           ; Digit?
-                BCC     ECHO           ; Yes, output it.
-                ADC     #$06           ; Add offset for letter.
-
-ECHO:
-                PHA                    ; Save A.
-                STA     ACIA_DATA      ; Output character.
-                LDA     #$FF           ; Initialize delay loop.
-TXDELAY:        DEC                    ; Decrement A.
-                BNE     TXDELAY        ; Until A gets to 0.
-                PLA                    ; Restore A.
-                JMP PRINT_TO_SCREEN
-                RTS                    ; Return.
-
-PRINT_TO_SCREEN:
-    PHA
-    STA VIA_PORTA
-    
-    LDA #PORT_OUTPUT
-    STA VIA_DDRA
-
-    LDA #VGA_OE
-    STA VIA_PORTB
-
-    LDA #0
-    STA VIA_PORTB
-
-    PLA
-    RTS
+isr_jump_table:                  ; 10 possible interrupt sources
+.word nop_isr
+.word irq1_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr
+.word nop_isr               ; 11th option for when no source is triggering the interrupt
 
 irq:
-        pha
-        txa
-        pha
-        tya
-        pha
+  phx                       ; push x for later
+  inc DEBUG_INTERRUPT_COUNT ; count how many times this runs..
+  ldx IRQ_CONTROLLER        ; read interrupt controller to find highest-priority interrupt to service
+  jmp (isr_jump_table, X)   ; jump to matching service routine
 
-;         LDA VIA_IFR
-;         and #$40                     ; Timer 1 interrupt flag (bit 6)
-;         BEQ check_ca1
-;         lda #%01000000               ; disable T1 interrupt in VIA_IER
-;         STA VIA_IER                  ; clear CA1 interrupt enable
-
-;         lda #$0
-;         STA VIA_T1C_L
-;         lda #$3c
-;         STA VIA_T1C_H
-
-; check_ca1:
-;         LDA VIA_IFR
-;         and #$02                     ; CA1 interrupt flag (bit 1)
-;         BNE irq_done
-
-    ; ----- disable CA1 interrupt in VIA_IER -----
-    ; write IER with bit7 = 0 to clear the bit(s).
-    ; CA1 bit is bit1 => %00000010
-    LDA #%00000010
-    STA VIA_IER       ; clear CA1 interrupt enable
-  
-    ; LDA #PORT_OUTPUT
-    ; STA VIA_DDRA
-
-    ; LDA #0
-    ; STA VIA_PORTA     ; ensure PORTA is cleared before enabling KB_OE
-
-    LDA #PORT_INPUT
-    STA VIA_DDRA
-
-    LDA #KB_OE
-    STA VIA_PORTB
-
-    JSR keyboard_interrupt
-
-    LDA #0
-    STA VIA_PORTB
-
-; irq_done:
-    ; ----- acknowledge/read IFR so VIA clears internal flags -----
-    LDA VIA_IFR
-
-	LDA #1
-	STA IS_FROM_IRQ
-
-    ; ; ----- re-enable CA1 interrupt -----
-    ; LDA #$C2                     ; IRQ ON, T1 ON, CA1 ON
-    LDA #%10000010
-    STA VIA_IER       ; set CA1 interrupt enable (bit7=1 => set)
-
-        ; restore registers
-        pla
-        tay
-        pla
-        tax
-        pla
-        RTI
+irq_return:
+  plx                       ; restore x
+  rti
 
 nmi:
-        RTI
-
-; .include "hardware/keyboard.s"
-    ; .include "../programs/SID_Test.s"
-    ; .include "../programs/MontyOnTheRun.s"
+  rti
 
 .segment "VECTORS"
-    .word   nmi             ; NMI vector
-    .word   RESET           ; RESET vector
-    .word   irq             ; IRQ vector
+.word nmi
+.word reset
+.word irq

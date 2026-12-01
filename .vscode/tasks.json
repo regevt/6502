@@ -16,7 +16,8 @@
     {
       "label": "build program",
       "type": "shell",
-      "command": "make build && make run.python && make clean",
+      "command": "make build && make run.python",
+      // "command": "make build && make run.python && make clean",
       "problemMatcher": []
     },
     {

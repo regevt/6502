@@ -5,6 +5,8 @@ all: rom.bin
 # build: rom.bin clean.build
 build: rom.bin programs
 
+build.rom: rom.bin
+
 rom.bin: clean basic boot
 	cat basic/basic.bin boot/boot.bin > rom.bin
 
@@ -29,7 +31,7 @@ clean.build:
 	$(MAKE) -C programs clean.build
 
 run.python:
-	./venv/bin/python3 ./waz.py
+	python3 ./waz.py
 
 flashrom: rom.bin
 	$(MINIPRO) -p AT28C256 -u -w rom.bin
