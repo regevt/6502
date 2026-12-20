@@ -2,10 +2,21 @@
 *.o
 *.bin
 *.dbg
-venv
-boot/generated/rom_defs.s
+*.lst
+*.uf2
+waz.txt
+rom.h
+6502/boot/generated/rom_defs.s
 
-# Project files
+# Python environments
+venv/
+.venv/
+.venv-linux/
+
+# The built manual (make docs)
+docs/site/
+
+# Local tool and editor settings
+.claude/
 .idea
-
 .DS_Store

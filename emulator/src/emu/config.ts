@@ -1,0 +1,199 @@
+// Machine description loaded from machine.json.
+// Numbers may be written as JSON numbers, "0xC000", "$C000" or "%10000000".
+
+export type Num = number | string;
+export type PortName = 'A' | 'B';
+
+export interface RegionConfig {
+  /** ram, rom, via, acia, or null (reads `fill`, ignores writes). */
+  type: 'ram' | 'rom' | 'via' | 'acia' | 'pico' | 'null';
+  /** Name used to refer to a device from the vga/keyboard/serial sections. */
+  name?: string;
+  start: Num;
+  end: Num;
+  /** ROM image path, relative to the config file. */
+  file?: string;
+  /** Byte offset into the ROM image that appears at `start`. */
+  offset?: Num;
+  /**
+   * Switchable ROM banks: bank name -> offset into the image, like the mike42
+   * board's SW2 driving the EEPROM's A14 ({"low": "$0000", "high": "$4000"}).
+   * When set, `offset` is ignored.
+   */
+  banks?: Record<string, Num>;
+  /** Bank selected at power-on (default: the first one in `banks`). */
+  bank?: string;
+  /** Value read from a null or pico region (default $FF). */
+  fill?: Num;
+  /** For ram: power-up contents, "random" (like real SRAM, the default) or a byte value. */
+  init?: 'random' | Num;
+  /** For via/acia: mask applied to the address to pick a register (default 15 / 3). */
+  registerMask?: Num;
+}
+
+/** The JJ6502 Pico console (VGA board), fed one byte at a time from VIA pins. */
+export interface VgaConfig {
+  /**
+   * Name of a "pico" region: the Pico sits on the data bus and takes every
+   * byte written to that address range. Use this or `via`.
+   */
+  region?: string;
+  /**
+   * The planned video chip (docs/video-chip.md): A0/A1 pick one of four
+   * registers, with the console on the first. Needs `region`. Off: every
+   * write in the region goes to the console, as on today's board.
+   */
+  videoChip?: boolean;
+  /**
+   * The video chip's output (pico6502 jumper): "vga" (640x480, 60 Hz,
+   * default) or "tv50" (SCART RGB, 240 lines at 50 Hz). "tv60" is 60 Hz,
+   * which the firmware only does when built with TV_60HZ.
+   * Changes the frame timing the 6502 sees.
+   */
+  output?: 'vga' | 'tv50' | 'tv60';
+  /** Show the video chip's colours as its 9 colour pins give them (3-3-3). Default true. */
+  rgb333?: boolean;
+  /** Name of the VIA whose pins feed the Pico (older wiring). Use this or `region`. */
+  via?: string;
+  /** Port whose output pins carry the character byte. */
+  dataPort: PortName;
+  /** Port and bit mask of the data-ready strobe. */
+  strobePort: PortName;
+  strobeMask: Num;
+  /** The Pico's memin PIO waits for the strobe high, then latches on the falling edge. */
+  edge: 'rising' | 'falling';
+  /** Firmware font: 0 Sweet16 (firmware default), 1 ACM, 2 Toshiba, 3 Sperry, 4 Verite. */
+  font: number;
+  /** Show the firmware's power-on screen: blue background and "Pico Console" banner. */
+  bootScreen: boolean;
+  /** Firmware cr2crlf: LF also returns to column 0. Off in the shipped firmware. */
+  cr2crlf: boolean;
+  /** Firmware lf2crlf: CR also moves down a line. Off in the shipped firmware. */
+  lf2crlf: boolean;
+}
+
+export interface KeyboardConfig {
+  via: string;
+  /**
+   * What reaches the VIA: "scancode" = raw set-2 bytes (make, F0 break, E0),
+   * "ascii" = the ATmega328P PS/2-to-ASCII adapter (7-bit ASCII, one strobe per
+   * character, no handshake).
+   */
+  mode: 'scancode' | 'ascii';
+  /** ascii mode: the adapter sends capital letters only (Shift and Caps Lock don't matter). */
+  upperCase: boolean;
+  /** Port the keyboard drives with the scancode. */
+  dataPort: PortName;
+  /** VIA control line pulsed for each scancode byte. */
+  interrupt: 'CA1' | 'CB1';
+  /** Optional output-enable pin: the keyboard only drives the port while it is asserted. */
+  enablePort?: PortName;
+  enableMask?: Num;
+  enableActiveHigh?: boolean;
+  /** Send the real E0 prefix for extended keys (arrows, Home, right Ctrl...). */
+  extendedPrefix: boolean;
+  /** Gap between scancode bytes once the CPU has acknowledged the last one. */
+  byteGapMicros: number;
+  /**
+   * Pause between characters when text is typed or pasted (Type file…,
+   * Ctrl+Shift+V). Keys you press yourself are not delayed.
+   */
+  typeGapMicros: number;
+  /** Give up waiting for an acknowledgement after this long. */
+  ackTimeoutMicros: number;
+}
+
+/** An SD card bit-banged in SPI mode through VIA port pins. */
+export interface SdCardConfig {
+  via: string;
+  port: PortName;
+  /** Pin masks on that port. CS, CLK and MOSI are 6502 outputs; MISO (card DO) is an input. */
+  cs: Num;
+  clk: Num;
+  mosi: Num;
+  miso: Num;
+  /** Disk image, relative to the config. Missing file = no card inserted. Writes are saved to it. */
+  image?: string;
+  /** SDHC (block addresses, the default) or SDSC (byte addresses). */
+  sdhc: boolean;
+  /** ACMD41 calls that answer "busy" before the card is ready (default 1). */
+  initPolls: number;
+}
+
+export interface SerialConfig {
+  acia: string;
+  /** Delay between received characters. */
+  charGapMicros: number;
+}
+
+export interface MachineConfig {
+  name: string;
+  clockHz: number;
+  /** Value returned when reading an address no region decodes. */
+  unmappedValue?: Num;
+  regions: RegionConfig[];
+  vga?: VgaConfig;
+  keyboard?: KeyboardConfig;
+  serial?: SerialConfig;
+  sdcard?: SdCardConfig;
+}
+
+export function num(v: Num | undefined, fallback = 0): number {
+  if (v === undefined || v === null || v === '') return fallback;
+  if (typeof v === 'number') return v;
+  const s = v.trim();
+  let n: number;
+  if (s.startsWith('$')) n = parseInt(s.slice(1), 16);
+  else if (s.startsWith('%')) n = parseInt(s.slice(1), 2);
+  else if (/^0x/i.test(s)) n = parseInt(s.slice(2), 16);
+  else if (/^0b/i.test(s)) n = parseInt(s.slice(2), 2);
+  else n = parseInt(s, 10);
+  if (Number.isNaN(n)) throw new Error(`Not a number: "${v}"`);
+  return n;
+}
+
+export const hex4 = (v: number) => v.toString(16).toUpperCase().padStart(4, '0');
+export const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
+
+const VGA_DEFAULTS: Omit<VgaConfig, 'via'> = {
+  dataPort: 'A', strobePort: 'B', strobeMask: 1, edge: 'falling',
+  font: 0, bootScreen: true, cr2crlf: false, lf2crlf: false,
+};
+const KEYBOARD_DEFAULTS: Omit<KeyboardConfig, 'via'> = {
+  mode: 'scancode', upperCase: false, dataPort: 'A', interrupt: 'CA1', enableActiveHigh: true, extendedPrefix: true,
+  byteGapMicros: 1000, typeGapMicros: 30000, ackTimeoutMicros: 50000,
+};
+const SERIAL_DEFAULTS: Omit<SerialConfig, 'acia'> = { charGapMicros: 600 };
+const SDCARD_DEFAULTS: Omit<SdCardConfig, 'via'> = {
+  port: 'A', cs: '%00001000', clk: '%00000100', mosi: '%00100000', miso: '%00010000', sdhc: true, initPolls: 1,
+};
+
+export function parseConfig(text: string): MachineConfig {
+  const cfg = JSON.parse(text) as MachineConfig;
+  if (!Array.isArray(cfg.regions)) throw new Error('config: "regions" must be an array');
+  cfg.clockHz = cfg.clockHz || 1_000_000;
+  if (cfg.vga) {
+    cfg.vga = { ...VGA_DEFAULTS, ...cfg.vga };
+    if (!cfg.vga.region === !cfg.vga.via) throw new Error('config: vga needs either "region" (a pico region on the bus) or "via"');
+    if (cfg.vga.videoChip && !cfg.vga.region) throw new Error('config: vga "videoChip" needs "region" (the chip sits on the data bus)');
+    if (cfg.vga.output !== undefined && !['vga', 'tv50', 'tv60'].includes(cfg.vga.output)) {
+      throw new Error(`config: vga "output" must be "vga", "tv50" or "tv60", not "${cfg.vga.output}"`);
+    }
+  }
+  if (cfg.keyboard) {
+    cfg.keyboard = { ...KEYBOARD_DEFAULTS, ...cfg.keyboard };
+    if (cfg.keyboard.mode !== 'scancode' && cfg.keyboard.mode !== 'ascii') throw new Error('config: keyboard "mode" must be "scancode" or "ascii"');
+  }
+  if (cfg.serial) cfg.serial = { ...SERIAL_DEFAULTS, ...cfg.serial };
+  if (cfg.sdcard) cfg.sdcard = { ...SDCARD_DEFAULTS, ...cfg.sdcard };
+  for (const r of cfg.regions) {
+    const s = num(r.start), e = num(r.end);
+    if (s < 0 || e > 0xffff || e < s) throw new Error(`config: bad region ${r.name ?? r.type} ${r.start}-${r.end}`);
+    if (r.banks !== undefined) {
+      const names = typeof r.banks === 'object' && r.banks ? Object.keys(r.banks) : [];
+      if (r.type !== 'rom' || names.length === 0) throw new Error(`config: "banks" on ${r.name ?? r.type} must be a non-empty object on a rom region`);
+      if (r.bank !== undefined && !names.includes(r.bank)) throw new Error(`config: bank "${r.bank}" is not one of ${names.join(', ')}`);
+    }
+  }
+  return cfg;
+}

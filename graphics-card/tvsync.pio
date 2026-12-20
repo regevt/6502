@@ -1,0 +1,61 @@
+;
+; TV (SCART RGB) timing: composite sync on one pin, 15.625 kHz lines.
+;
+; Runs at 1 MHz, so one cycle is 1 us and a line is exactly 64 cycles.
+; A DMA channel feeds one word per line from a table (vga_core.c), so 50 Hz
+; (312 lines) and 60 Hz (262 lines) are only different tables:
+;
+;   0  blank line        normal sync, no picture
+;   2  active line       normal sync, then irq 1 starts the scanline PIO
+;   1  vertical sync     inverted line: low 59 us, high 5 us
+;   3  vertical sync     the same, and irq 3 marks the frame for core 1
+;
+; Normal line: sync low 5 us from cycle 3, picture from cycle 14 (11 us after
+; the sync edge), 51.2 us of pixels. Every line raises irq 2 for core 1.
+; Each path below is counted to 64 cycles from one `pull` to the next.
+;
+.program tvsync
+start:
+.wrap_target
+    pull block              ; 0: this line's type
+    out y, 1                ; 1: bit 0, vertical sync?
+    jmp !y normal           ; 2
+                            ; vertical sync line
+    set pins, 0 [31]        ; 3-34
+    out y, 1                ; 35: bit 1, frame mark?
+    irq 2                   ; 36
+    jmp !y vno              ; 37
+    irq 3                   ; 38
+    jmp vjoin               ; 39
+vno:
+    nop [1]                 ; 38-39
+vjoin:
+    nop [21]                ; 40-61
+    set pins, 1             ; 62: the 5 us pulse (62-66)
+    jmp start               ; 63
+normal:
+    set pins, 0 [4]         ; 3-7: horizontal sync
+    set pins, 1 [2]         ; 8-10: back porch
+    out y, 1                ; 11: bit 1, picture?
+    irq 2                   ; 12
+    jmp !y blank            ; 13
+    irq 1                   ; 14: pixels start
+    nop [31]                ; 15-46
+    jmp start [16]          ; 47-63
+blank:
+    nop [31]                ; 14-45
+    nop [17]                ; 46-63
+.wrap
+
+% c-sdk {
+static inline void tvsync_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_sm_config c = tvsync_program_get_default_config(offset);
+    sm_config_set_set_pins(&c, pin, 1);
+    sm_config_set_out_shift(&c, true, false, 32);
+    sm_config_set_clkdiv(&c, clock_get_hz(clk_sys) / 1000000.0f);
+    pio_gpio_init(pio, pin);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, 1));   // idle high
+}
+%}

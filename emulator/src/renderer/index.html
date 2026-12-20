@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>6502 Emulator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="group">
+      <button id="btn-run" class="primary" title="Run / pause (F9 when the screen isn't focused)">Pause</button>
+      <button id="btn-step" title="Execute one instruction">Step</button>
+      <button id="btn-reset" title="Pulse the RESET line">Reset</button>
+    </div>
+    <div class="group">
+      <label for="speed">Speed</label>
+      <select id="speed">
+        <option value="0.1">0.1×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+        <option value="max">Max</option>
+      </select>
+    </div>
+    <div class="group" id="rom-bank-group" hidden>
+      <label for="rom-bank" title="ROM bank switch (the board's SW2 on the EEPROM's A14). Changing it resets the CPU.">ROM</label>
+      <select id="rom-bank"></select>
+    </div>
+    <div class="group" id="sd-group" hidden>
+      <span id="sd-state" class="mono"></span>
+      <button id="btn-sd-insert" title="Put a disk image in the SD socket">Insert…</button>
+      <button id="btn-sd-eject" title="Take the card out">Eject</button>
+    </div>
+    <div class="group">
+      <button id="btn-load-bin" title="Copy a binary file into memory">Load binary…</button>
+      <button id="btn-type-file" title="Type a text file on the PS/2 keyboard">Type file…</button>
+      <button id="btn-serial-file" title="Send a text file over the ACIA">Send to serial…</button>
+    </div>
+    <div class="group grow"></div>
+    <div class="status">
+      <span id="machine-name"></span>
+      <span id="speed-readout" class="mono"></span>
+      <span id="run-state" class="pill"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="screen-wrap">
+      <div class="screen-frame">
+        <canvas id="vga" tabindex="0"></canvas>
+        <div id="screen-hint">Click the screen to type on the PS/2 keyboard</div>
+      </div>
+      <div class="screen-info mono" id="screen-info"></div>
+      <div id="error" class="error" hidden></div>
+    </section>
+
+    <aside class="side">
+      <nav class="tabs">
+        <button data-tab="serial" class="active">Serial</button>
+        <button data-tab="debug">Debugger</button>
+        <button data-tab="map">Memory map</button>
+        <button data-tab="config">Config</button>
+      </nav>
+
+      <div class="tab" id="tab-serial">
+        <p class="hint">ACIA output. Click the console to type into the ACIA receiver.</p>
+        <pre id="serial" class="console" tabindex="0"></pre>
+        <div class="row">
+          <button id="btn-serial-clear">Clear</button>
+          <label class="check"><input type="checkbox" id="serial-crlf" checked> Enter sends CR</label>
+          <label class="check" title="Send letters typed or pasted here as capitals, like the keyboard adapter"><input type="checkbox" id="serial-caps" checked> Capitals</label>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-debug" hidden>
+        <div class="regs mono" id="regs"></div>
+        <h3>Disassembly</h3>
+        <pre class="mono disasm" id="disasm"></pre>
+        <h3>Breakpoints</h3>
+        <div class="row">
+          <input id="bp-input" class="mono" placeholder="$C000" size="8">
+          <button id="bp-add">Add</button>
+        </div>
+        <ul id="bp-list" class="bp-list mono"></ul>
+        <h3>Memory</h3>
+        <div class="row">
+          <input id="mem-addr" class="mono" value="$0000" size="8">
+          <button id="mem-prev">◀</button>
+          <button id="mem-next">▶</button>
+          <button id="mem-pc">PC</button>
+          <button id="mem-sp">Stack</button>
+        </div>
+        <pre class="mono hexdump" id="hexdump"></pre>
+        <h3>Devices</h3>
+        <pre class="mono" id="devices"></pre>
+      </div>
+
+      <div class="tab" id="tab-map" hidden>
+        <table class="map mono" id="map-table"></table>
+        <div id="map-hw" class="mono"></div>
+      </div>
+
+      <div class="tab" id="tab-config" hidden>
+        <p class="hint mono" id="config-path"></p>
+        <textarea id="config-text" class="mono" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="cfg-apply" class="primary">Apply &amp; reset</button>
+          <button id="cfg-save">Save to file</button>
+          <button id="cfg-open">Open other…</button>
+          <label class="check"><input type="checkbox" id="auto-reload" checked> Reload ROM when rebuilt</label>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="load-dialog">
+    <form method="dialog">
+      <h3 id="load-title">Load binary</h3>
+      <label class="field">Load address <input id="load-addr" class="mono" value="$0400" size="8"></label>
+      <label class="check"><input type="checkbox" id="load-run"> Set PC to the load address and run</label>
+      <div class="row end">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">Load</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="renderer.js"></script>
+</body>
+</html>

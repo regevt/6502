@@ -1,0 +1,49 @@
+{
+  "title": "The 6502 Computer",
+  "home": "index.md",
+  "parts": [
+    {
+      "title": "The computer",
+      "intro": "computer/README.md",
+      "chapters": [
+        "computer/01-overview.md",
+        "computer/02-memory-map.md",
+        "computer/03-cpu-clock-reset.md",
+        "computer/04-rom.md",
+        "computer/05-monitor.md",
+        "computer/06-basic.md",
+        "computer/07-via.md",
+        "computer/08-serial.md",
+        "computer/09-keyboard.md",
+        "computer/10-sound-and-sd.md",
+        "computer/11-expansion.md",
+        "computer/12-writing-programs.md",
+        "computer/13-emulator.md",
+        "computer/14-known-issues.md",
+        "computer/15-reference.md",
+        "computer/16-instruction-set.md"
+      ]
+    },
+    {
+      "title": "The graphics card",
+      "intro": "graphics-card/README.md",
+      "chapters": [
+        "graphics-card/00-quick-start.md",
+        "graphics-card/01-hardware.md",
+        "graphics-card/02-registers-and-memory.md",
+        "graphics-card/03-modes-and-layers.md",
+        "graphics-card/04-palette.md",
+        "graphics-card/05-tiles-and-maps.md",
+        "graphics-card/06-bitmaps.md",
+        "graphics-card/07-sprites.md",
+        "graphics-card/08-copper.md",
+        "graphics-card/09-interrupts-and-timing.md",
+        "graphics-card/10-console.md",
+        "graphics-card/11-recipes.md",
+        "graphics-card/12-emulator-and-tools.md",
+        "graphics-card/13-reference.md",
+        "graphics-card/14-limits-and-troubleshooting.md"
+      ]
+    }
+  ]
+}

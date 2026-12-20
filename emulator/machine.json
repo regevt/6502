@@ -1,0 +1,56 @@
+{
+  "name": "6502 PCB computer",
+  "clockHz": 1843200,
+  "unmappedValue": "$FF",
+
+  "regions": [
+    { "type": "ram",  "name": "ram",     "start": "$0000", "end": "$7FFF", "init": "random" },
+
+    { "type": "via",  "name": "via",     "start": "$8000", "end": "$83FF" },
+    { "type": "acia", "name": "acia",    "start": "$8400", "end": "$87FF" },
+    { "type": "pico", "name": "display", "start": "$8800", "end": "$8BFF" },
+    { "type": "null", "name": "irqctl",  "start": "$8C00", "end": "$8FFF", "fill": "$00" },
+
+    { "type": "rom",  "name": "rom",     "start": "$C000", "end": "$FFFF",
+      "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low" }
+  ],
+
+  "vga": {
+    "region": "display",
+    "videoChip": true,
+    "output": "vga",
+    "rgb333": true,
+    "font": 0,
+    "bootScreen": true,
+    "cr2crlf": false,
+    "lf2crlf": false
+  },
+
+  "keyboard": {
+    "via": "via",
+    "mode": "ascii",
+    "upperCase": true,
+    "dataPort": "B",
+    "interrupt": "CB1",
+    "extendedPrefix": true,
+    "byteGapMicros": 1000,
+    "typeGapMicros": 30000,
+    "ackTimeoutMicros": 50000
+  },
+
+  "sdcard": {
+    "via": "via",
+    "port": "A",
+    "cs": "%00001000",
+    "clk": "%00000100",
+    "mosi": "%00100000",
+    "miso": "%00010000",
+    "image": "sd.img",
+    "sdhc": true
+  },
+
+  "serial": {
+    "acia": "acia",
+    "charGapMicros": 600
+  }
+}

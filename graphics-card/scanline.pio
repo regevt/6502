@@ -1,0 +1,34 @@
+;
+; Pixel output: 640 pixels a line on 9 colour pins, 3 bits each
+; (GPIO 11-13 blue, 14-16 green, 17-19 red).
+;
+; DMA feeds 32-bit words, two 16-bit pixels each (low half first). OUT_COUNT
+; is 9, so "out pins, 16" consumes a whole pixel but drives only the 9
+; colour pins. Two instructions a pixel: at 50 MHz that's 25 MHz pixels
+; (VGA), at 25 MHz 12.5 MHz pixels (TV).
+;
+.program scanline
+
+    pull block          ; loop count (639) from the FIFO, once
+    mov y, osr
+    out null, 32        ; empty the OSR so the first pixel OUT autopulls
+.wrap_target
+    mov pins, null      ; black during blanking
+    mov x, y
+    wait 1 irq 1        ; an active line starts
+colorout:
+    out pins, 16        ; one pixel (autopull every two)
+    jmp x-- colorout
+.wrap
+
+% c-sdk {
+static inline void scanline_program_init(PIO pio, uint sm, uint offset, uint pin, float freq) {
+    pio_sm_config c = scanline_program_get_default_config(offset);
+    sm_config_set_out_pins(&c, pin, 9);
+    sm_config_set_out_shift(&c, true, true, 32);
+    sm_config_set_clkdiv(&c, clock_get_hz(clk_sys) / freq);
+    for (uint i = 0; i < 9; i++) pio_gpio_init(pio, pin + i);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 9, true);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

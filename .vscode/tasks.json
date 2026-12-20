@@ -4,26 +4,31 @@
     {
       "label": "build",
       "type": "shell",
-      "command": "make build && make clean.build",
+      "command": "make build",
       "problemMatcher": []
     },
     {
       "label": "build and flash",
       "type": "shell",
-      "command": "make flashrom && make clean.build",
+      "command": "make flashrom",
       "problemMatcher": []
     },
     {
       "label": "build program",
       "type": "shell",
-      "command": "make build && make run.python",
-      // "command": "make build && make run.python && make clean",
+      "command": "make build",
       "problemMatcher": []
     },
     {
       "label": "clean",
       "type": "shell",
       "command": "make clean",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Emulator",
+      "type": "shell",
+      "command": "export NVM_DIR=\"$HOME/.nvm\" && . \"$NVM_DIR/nvm.sh\" && cd ${cwd}/emulator && npm start",
       "problemMatcher": []
     }
   ]

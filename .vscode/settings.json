@@ -5,16 +5,13 @@
     "**/.hg": true,
     "**/.DS_Store": true,
     "**/Thumbs.db": true,
-    "**/.trunk/*actions/": true,
-    "**/.trunk/*logs/": true,
-    "**/.trunk/*notifications/": true,
-    "**/.trunk/*out/": true,
-    "**/.trunk/*plugins/": true,
     "**/venv": true,
     "**/.vscode": false
   },
   "explorerExclude.backup": {},
   "idf.pythonInstallPath": "/opt/homebrew/opt/python@3.12/Frameworks/Python.framework/Versions/3.12/bin/python3",
   "makefile.configureOnOpen": false,
-  "C_Cpp.codeAnalysis.clangTidy.path": "/Users/regevtal/Documents/C64Tools/llvm-mos/bin/clang-tidy"
+  "C_Cpp.codeAnalysis.clangTidy.path": "/Users/regevtal/Documents/C64Tools/llvm-mos/bin/clang-tidy",
+  "explorerExcludeManager.backup": {},
+  "rpw65.syntax": "ca65"
 }

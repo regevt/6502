@@ -1,0 +1,65 @@
+{
+  "name": "6502-emulator",
+  "desktopName": "6502-emulator.desktop",
+  "version": "0.1.0",
+  "description": "Configurable 65C02 emulator with VGA terminal, VIA, ACIA and PS/2 keyboard",
+  "author": {
+    "name": "regev tal",
+    "email": "regev@localhost"
+  },
+  "homepage": "https://localhost/6502-emulator",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "shot": "node build.mjs && node dist/test/video-shot.js",
+    "start": "node build.mjs && electron . --no-sandbox",
+    "test": "node build.mjs && node dist/test/pico-test.js && node dist/test/video-test.js && node dist/test/sd-test.js && node dist/test/boot-test.js",
+    "icon": "electron build/make-icon.cjs",
+    "dist": "node build.mjs && electron-builder --linux deb",
+    "desktop": "node build/install-desktop.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "build": {
+    "appId": "local.regev.emulator6502",
+    "productName": "6502 Emulator",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/test/**",
+      "!dist/**/*.map",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "executableName": "6502-emulator",
+      "icon": "build/icon.png",
+      "category": "Development",
+      "synopsis": "Configurable 65C02 computer emulator with VGA, VIA, ACIA and PS/2",
+      "desktop": {
+        "entry": {
+          "Name": "6502 Emulator",
+          "Comment": "Emulate the 6502 breadboard computer",
+          "Keywords": "6502;65C02;emulator;retro;"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageName": "6502-emulator",
+      "maintainer": "regev tal <regev@localhost>"
+    }
+  }
+}

@@ -1,39 +1,27 @@
-MINIPRO=minipro
+# The 6502 computer, its graphics card, the emulator and the book.
+#
+#   6502/           the computer: ROMs (basic, boot), programs     (make -C 6502)
+#   graphics-card/  the Pico 2 graphics card firmware              (CMake, see its README)
+#   emulator/       the desktop emulator                           (npm, see its README)
+#   docs/           the book, its datasheets and tools             (make docs)
+#
+# These targets pass the work on to the right folder.
 
 all: rom.bin
 
-# build: rom.bin clean.build
-build: rom.bin programs
+rom.bin programs build clean clean.build flashrom run.python:
+	$(MAKE) -C 6502 $@
 
-build.rom: rom.bin
+# Run the emulator (emulator/machine.json). It reloads 6502/rom.bin whenever it is rebuilt.
+emu: rom.bin
+	cd emulator && ([ -d node_modules ] || npm install) && npm start
 
-rom.bin: clean basic boot
-	cat basic/basic.bin boot/boot.bin > rom.bin
+# Build the installable package: emulator/release/6502-emulator_<version>_amd64.deb
+emu.deb:
+	cd emulator && ([ -d node_modules ] || npm install) && npm run dist
 
-basic:
-	$(MAKE) -C basic
+# Build the book (docs/*.md) into a static site: docs/site/index.html
+docs:
+	node docs/tools/build-site.mjs
 
-boot:
-	$(MAKE) -C boot
-
-programs:
-	$(MAKE) -C programs
-
-clean:
-	rm -f rom.bin
-	$(MAKE) -C basic clean
-	$(MAKE) -C boot clean
-	$(MAKE) -C programs clean
-
-clean.build:
-	$(MAKE) -C basic clean.build
-	$(MAKE) -C boot clean.build
-	$(MAKE) -C programs clean.build
-
-run.python:
-	python3 ./waz.py
-
-flashrom: rom.bin
-	$(MINIPRO) -p AT28C256 -u -w rom.bin
-
-.PHONY: all basic boot programs flashrom
+.PHONY: all rom.bin programs build clean clean.build flashrom run.python emu emu.deb docs
