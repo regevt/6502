@@ -1,4 +1,4 @@
-; quickstart.s - the first program from docs/graphics-card/00-quick-start.md:
+; quickstart.s - the first program from docs/graphics-card/01-overview.md:
 ; a dark blue screen and a yellow square that glides to the right.
 .setcpu "65C02"
 .include "video.inc"

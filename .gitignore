@@ -7,6 +7,7 @@
 waz.txt
 rom.h
 6502/boot/generated/rom_defs.s
+*.d
 
 # Python environments
 venv/

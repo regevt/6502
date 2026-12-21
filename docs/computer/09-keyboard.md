@@ -1,83 +1,58 @@
 # 9. The keyboard
 
-## How keys get in
+## Operation
 
 ```
-PS/2 keyboard ──clock, data──▶ ATmega328P adapter ──ASCII on 7 wires──▶ VIA PB0-PB6
-                                                  ──strobe──────────────▶ VIA CB1  ──▶ /IRQ
+PS/2 keyboard ──clock, data──▶ ATmega328P adapter ──ASCII, 7 bits──▶ VIA PB0-PB6
+                                                  ──strobe──────────▶ VIA CB1 ──▶ /IRQ
 ```
 
-A PS/2 keyboard sends **scancodes**: a code when a key goes down, `F0` and the
-code when it comes up, an `E0` prefix for the extra keys. Decoding them on the
-6502 is possible (`6502/boot/hardware/keyboard.s` is an old decoder that did that),
-but this machine has an **ATmega328P** in between that does it and hands the
-6502 finished ASCII:
+The ATmega328P adapter decodes the keyboard's scancodes, including Shift,
+Caps Lock and Ctrl, and for each key:
 
-1. The adapter decodes the scancodes with its own tables, handling Shift,
-   Caps Lock and Ctrl.
-2. It puts the 7-bit character on VIA port B, bits 0–6 (bit 7 is 0).
-3. It pulses **CB1**. The VIA sees the rising edge, sets its CB1 flag, and
-   pulls /IRQ low.
-4. The 6502's interrupt handler reads port B (which also clears the flag)
-   and stores the key.
+1. puts the 7-bit code on VIA PB0–PB6 (PB7 = 0);
+2. pulses CB1; the VIA sets its CB1 flag and pulls /IRQ low.
 
-The byte stays on port B until the next key. There's **no handshake**: the
-adapter doesn't wait for the 6502 to read it, so if a second key comes before
-the handler runs, the first is lost.
+The interrupt handler reads port B, which also clears the flag.
 
-The adapter's firmware isn't in this project.
+> **Note:** there is no handshake. The code stays on port B until the next
+> key; a key that arrives before the handler has read the previous one
+> replaces it.
 
 ## Key codes
 
 | Key | Code |
 | --- | --- |
-| Letters | `A`–`Z` (`$41`–`$5A`): the adapter is set to send capitals only |
-| Digits, punctuation | their ASCII codes, with Shift |
+| Letters | `$41`–`$5A` (`A`–`Z`): capitals only |
+| Digits, punctuation | ASCII |
 | Enter | `$0D` |
 | Backspace | `$08` |
 | Tab | `$09` |
 | Esc | `$1B` |
-| Ctrl+A … Ctrl+Z | `$01`–`$1A` (Ctrl+C = `$03`) |
+| Ctrl+A – Ctrl+Z | `$01`–`$1A` |
 | ↑ | `$0B` |
 | ↓ | `$0A` |
-| ← | `$08` (same as Backspace) |
+| ← | `$08` |
 | → | `$0C` |
-| F-keys, keypad, Home, End, … | nothing |
+| Function keys, keypad, Home, End, … | No code |
 
-Note: **↓ sends `$0A` (line feed)**, which BASIC turns into Enter, and **←
-is the same as Backspace**.
+> **Note:** ↓ sends LF (`$0A`), which BASIC converts to Enter. ← is the
+> same code as Backspace.
 
-## The interrupt handlers
+The full table is in [Character codes](../appendix/c-character-codes.md).
 
-Each ROM has its own handler. Both assume that every interrupt is a key.
+## ROM handlers
 
-### The monitor (`6502/boot/boot.s`, `irq`)
+| | Monitor (`irq`) | BASIC (`IRQ_CODE`) |
+| --- | --- | --- |
+| Buffer | 256-byte ring at `$0300` (`kb_buffer`) | One key at `$0296` |
+| Pointers / flag | `kb_wptr` (`$2D`), `kb_rptr` (`$2E`) | `$0295` bit 7 |
+| Read with | `keyboard` routine | BASIC input |
+| Checks the source | No: every interrupt is a key | No |
 
-1. turns off the CA1 and CB1 interrupts,
-2. reads port B, keeps the low 7 bits,
-3. stores the key in a 256-byte ring buffer at `$0300` (`kb_buffer`, write
-   pointer `kb_wptr` at `$2D`),
-4. turns the interrupts back on and returns.
+## Reading the keyboard
 
-The monitor's `keyboard` routine takes keys out of the buffer (read pointer
-`kb_rptr` at `$2E`). With 256 bytes the monitor never loses keys to buffering.
-
-### BASIC (`6502/basic/min_mon.s`, `IRQ_CODE`)
-
-1. sets EhBASIC's interrupt flag (for `ON IRQ`),
-2. turns off the CB1 interrupt,
-3. reads port B, keeps 7 bits, stores it as **the** waiting key (`$0296`) and
-   sets bit 7 of the flag at `$0295`,
-4. clears the CB1 flag, turns the interrupt back on, returns.
-
-BASIC's input routine `ACIAin` takes that one key, turns LF into CR and small
-letters into capitals, and waits a few milliseconds. A second key typed
-before BASIC reads the first replaces it.
-
-## Reading the keyboard in your own program
-
-With the monitor ROM, the simplest way is to use its buffer through
-`keyboard`:
+With the monitor ROM, through its buffer:
 
 ```asm
 .import keyboard, HAS_KEY_DATA
@@ -89,8 +64,7 @@ wait_key:
         rts
 ```
 
-To read the keyboard without the ROM's handler (with interrupts off), poll
-the VIA's CB1 flag:
+With interrupts disabled, by polling the VIA:
 
 ```asm
 get_key:
@@ -102,13 +76,11 @@ get_key:
         rts
 ```
 
-That's also the way to use the keyboard in a program that turns VIA
-interrupts off (as the [graphics card](../graphics-card/09-interrupts-and-timing.md)
-examples do).
+Polling works when VIA interrupts are disabled in IER too, for example
+while waiting with `SEI` + `WAI` on the graphics card.
 
 ## Typing speed
 
-Every key costs the ROM some time: the handler, then the echo to the serial
-port and screen with its fixed delays. Typing by hand is fine. Pasting into
-the keyboard (in the emulator: Ctrl+Shift+V or **Type file…**) needs a gap
-between characters; the emulator uses 30 ms (`typeGapMicros`).
+Each key costs the ROM its handler plus an echo with fixed delays. Text
+pasted as keystrokes needs a gap between characters: the emulator uses
+30 ms.

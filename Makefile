@@ -1,6 +1,6 @@
 # The 6502 computer, its graphics card, the emulator and the book.
 #
-#   6502/           the computer: ROMs (basic, boot), programs     (make -C 6502)
+#   6502/           the computer: ROMs (basic, boot), programs, tools (make -C 6502)
 #   graphics-card/  the Pico 2 graphics card firmware              (CMake, see its README)
 #   emulator/       the desktop emulator                           (npm, see its README)
 #   docs/           the book, its datasheets and tools             (make docs)
@@ -9,7 +9,7 @@
 
 all: rom.bin
 
-rom.bin programs build clean clean.build flashrom run.python:
+rom.bin programs build clean clean.build flashrom run.python venv:
 	$(MAKE) -C 6502 $@
 
 # Run the emulator (emulator/machine.json). It reloads 6502/rom.bin whenever it is rebuilt.
@@ -24,4 +24,4 @@ emu.deb:
 docs:
 	node docs/tools/build-site.mjs
 
-.PHONY: all rom.bin programs build clean clean.build flashrom run.python emu emu.deb docs
+.PHONY: all rom.bin programs build clean clean.build flashrom run.python venv emu emu.deb docs

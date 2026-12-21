@@ -16,7 +16,8 @@ basic:
 boot:
 	$(MAKE) -C boot
 
-programs:
+# The programs link against the ROM's symbols (boot/generated/rom_defs.o).
+programs: rom.bin
 	$(MAKE) -C programs
 
 clean:
@@ -30,23 +31,28 @@ clean.build:
 	$(MAKE) -C boot clean.build
 	$(MAKE) -C programs clean.build
 
-# Python for waz.py. A venv only works on the machine that made it: the Mac
-# keeps its .venv; elsewhere make creates .venv-linux on first use (Ubuntu
-# needs the python3-venv package for that).
+# The Python tools (tools/) run in a venv there. A venv only works on the
+# machine that made it, so the Mac uses tools/.venv and other systems
+# tools/.venv-linux; make creates it on first use (Ubuntu needs the
+# python3-venv package for that).
 ifeq ($(shell uname -s),Darwin)
-run.python:
-	./.venv/bin/python3 ./waz.py
+VENV = tools/.venv
 else
-run.python: .venv-linux/.installed
-	.venv-linux/bin/python3 ./waz.py
-
-.venv-linux/.installed: requirements.txt
-	python3 -m venv .venv-linux
-	.venv-linux/bin/pip install -r requirements.txt
-	touch $@
+VENV = tools/.venv-linux
 endif
+PYTHON = $(VENV)/bin/python3
+
+venv: $(VENV)/.installed
+
+$(VENV)/.installed: tools/requirements.txt
+	python3 -m venv $(VENV)
+	$(PYTHON) -m pip install -r tools/requirements.txt
+	touch $@
+
+run.python: venv
+	$(PYTHON) tools/waz.py
 
 flashrom: rom.bin
 	$(MINIPRO) -p AT28C256 -u -w rom.bin
 
-.PHONY: all build basic boot programs clean clean.build flashrom run.python
+.PHONY: all build basic boot programs clean clean.build flashrom run.python venv

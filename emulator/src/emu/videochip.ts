@@ -1,4 +1,4 @@
-// The planned Pico video chip (docs/video-chip.md): the JJ6502 console on
+// The graphics card's video chip (docs/graphics-card/): the JJ6502 console on
 // register 0, plus a 128 KB video address space with a 4096-colour palette,
 // two tile/bitmap layers, 64 sprites and a copper list. It is drawn line by
 // line as 6502 cycles pass, so mid-frame changes (copper or CPU) show up on the

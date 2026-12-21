@@ -19,7 +19,7 @@ def run_process_and_print_output(command):
 
 
 if not len(sys.argv) > 1:
-    print("Usage: python rom.py <filename>")
+    print("Usage: python3 tools/rom.py <filename>")
     exit()
 
 bin = sys.argv[1]

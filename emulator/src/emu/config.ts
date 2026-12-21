@@ -39,7 +39,7 @@ export interface VgaConfig {
    */
   region?: string;
   /**
-   * The planned video chip (docs/video-chip.md): A0/A1 pick one of four
+   * The graphics card's video chip (docs/graphics-card/): A0/A1 pick one of four
    * registers, with the console on the first. Needs `region`. Off: every
    * write in the region goes to the console, as on today's board.
    */

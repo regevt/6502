@@ -78,8 +78,9 @@ def filter_debug_symbols(lines: List[DebugLine]) -> List[DebugLine]:
 """
 if __name__ == "__main__":
     script_dir = os.path.dirname(__file__)
-    source_file = os.path.join(script_dir, "../boot.dbg")
-    dest_file = os.path.join(script_dir, "rom_defs.s")
+    source_file = os.path.join(script_dir, "../boot/boot.dbg")
+    dest_file = os.path.join(script_dir, "../boot/generated/rom_defs.s")
+    os.makedirs(os.path.dirname(dest_file), exist_ok=True)
     with open(source_file) as f:
         all_defs = read_symbols_from_lines(f.readlines())
     filtered_defs = filter_debug_symbols(all_defs)

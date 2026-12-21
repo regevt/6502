@@ -12,7 +12,7 @@ VID_DATA     = $8802        ; write a byte at the address, address += 1
 VID_ACK      = $8803        ; clear the pending interrupt bits set in the value
 
 ; ---------------------------------------------------------------- video memory
-VRAM         = $00000       ; $00000-$1EFFF: 120 KB for tiles, maps, bitmaps...
+VRAM         = $00000       ; $00000-$1EFFF: 124 KB for tiles, maps, bitmaps...
 PAL          = $1F000       ; palette: 256 entries x 2 bytes
 SPR          = $1F200       ; sprite table: 64 sprites x 8 bytes
 CTRL         = $1F400       ; control registers

@@ -1,4 +1,4 @@
-// Tests for the planned video chip (src/emu/videochip.ts, docs/video-chip.md).
+// Tests for the graphics card's video chip (src/emu/videochip.ts, docs/graphics-card/).
 import { PicoVga, SCREENWIDTH } from '../emu/picovga';
 import { CTRL_ADDR, IRQ_RASTER, IRQ_VBLANK, LAYER, PALETTE_ADDR, REG, SPRITE_ADDR, VideoChip } from '../emu/videochip';
 

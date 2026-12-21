@@ -1,138 +1,205 @@
 # 10. The text console
 
-[← Interrupts and timing](09-interrupts-and-timing.md) · [Contents](README.md) · [Next: Recipes →](11-recipes.md)
+Every byte written to `$8800` is a character, a control character or part
+of an escape sequence. The console is shown in mode 0; it keeps running in
+mode 1.
 
-Register 0 (`$8800`) is the JJ6502 console, unchanged: every byte written
-there is a character or part of an escape code. This chapter is a summary
-for using it alongside the video chip. The full list of escape codes is in
-the JJ6502 firmware's README
-([`JJ6502/Software/pico-code/README.md`](../../../JJ6502/Software/pico-code/README.md)).
+The examples use the assembler macros [`VADDR`](../appendix/l-macros.md#vaddr), [`VPUT`](../appendix/l-macros.md#vput) from `video.inc`
+([Appendix L](../appendix/l-macros.md)).
 
-## Basics
-
-- 640×480 pixels, 16 colours, 2 pixels a byte.
-- An 80×30 text screen (1-based positions, (1,1) to (80,30)), with a
-  blinking cursor and smooth or jump scrolling.
-- Shown in mode 0 (`MODE` = 0, the power-on mode).
-- Its 16 colours are palette entries 0–15 ([The palette](04-palette.md#sharing-between-modes)).
-
-Printing a character:
+| | |
+| --- | --- |
+| Picture | 640×480, 16 colours (palette entries 0–15) |
+| Text | 80×30 characters of 8×16 pixels; rows and columns numbered from 1 in escape codes |
+| At power-on | White on blue, cursor on, auto-wrap on, jump scrolling |
+| Input buffer | 8,192 writes |
 
 ```asm
         lda #'A'
         sta $8800
 ```
 
-The ROM's `CHROUT`-style output routines already do this, so BASIC's `PRINT`
-and the monitor work as before.
+The ROM output routines (`ECHO`, BASIC's `PRINT`) write here.
 
-### Speed
+> **Note:** the card draws each character as it arrives; scrolling takes
+> longest. Bytes wait in the input buffer, so the CPU never waits, and
+> later writes to the other ports are carried out in order after them.
+> Text can appear on screen shortly after the CPU has written it.
 
-The console draws each character as it arrives, which takes the Pico some
-time, especially for scrolling. The card keeps up to 8,192 writes in a
-buffer, so the 6502 never has to wait, and video chip register writes that
-come after console bytes are still carried out in order. But a program that
-prints a whole screen and then expects it to be visible right away may see it
-appear a little later.
+## Control characters
 
-## Escape codes, in groups
+| Code | Name | Action |
+| --- | --- | --- |
+| `$07` | BEL | Nothing (the card has no sound) |
+| `$08` | BS | Cursor left and erase the character; at column 1, to the end of the row above |
+| `$09` | TAB | Cursor right 4 columns, stopping at the last column |
+| `$0A` | LF | Cursor down; at the bottom row, scroll up. The column is unchanged |
+| `$0D` | CR | Cursor to column 1 |
+| `$11` | | Cursor up |
+| `$12` | | Cursor down |
+| `$13` | | Cursor right |
+| `$14` | | Cursor left |
+| `$1B` | ESC | Start an escape sequence |
 
-All start with `ESC` (`$1B`) and `[`.
+All other codes are drawn as characters from the font.
 
-### Cursor and screen (ANSI)
+## Escape sequences
 
-| Code | Does |
+A sequence is `ESC [`, up to six decimal parameters separated by `;`, and
+a final character. A missing parameter is 0. A sequence that does not
+start with `ESC [` is ignored.
+
+### Cursor
+
+| Sequence | Action |
 | --- | --- |
-| `ESC[H`, `ESC[row;colH` | cursor home, or to a position |
-| `ESC[nA` / `B` / `C` / `D` | cursor up / down / right / left by *n* |
-| `ESC[s`, `ESC[u` | save / restore the cursor position |
-| `ESC[2J` | clear the screen |
-| `ESC[nS` | scroll up *n* lines |
-| `ESC[?25h`, `ESC[?25l` | show / hide the cursor |
-| `ESC[?4h`, `ESC[?4l` | smooth / jump scrolling |
+| `ESC[nA` | Cursor up *n* rows (default 1) |
+| `ESC[nB` | Cursor down *n* rows |
+| `ESC[nC` | Cursor right *n* columns |
+| `ESC[nD` | Cursor left *n* columns |
+| `ESC[nE` | Cursor down *n* rows, to column 1 |
+| `ESC[nF` | Cursor up *n* rows, to column 1 |
+| `ESC[r;cH` | Cursor to row *r*, column *c* (default 1, 1) |
+| `ESC[s` | Save the cursor position |
+| `ESC[u` | Restore the saved position |
+| `ESC[?25h`, `ESC[?25l` | Show, hide the cursor |
 
-### Colours (ANSI)
+### Erasing and scrolling
 
-| Code | Does |
+| Sequence | Action |
 | --- | --- |
-| `ESC[30m`–`ESC[37m` | foreground colour 0–7 |
-| `ESC[40m`–`ESC[47m` | background colour 0–7 |
-| `ESC[38;5;nm`, `ESC[48;5;nm` | foreground / background to colour *n* (0–15) |
-| `ESC[7m` | swap foreground and background |
-| `ESC[0m` | default colours |
+| `ESC[0K` | Erase from the cursor to the end of the row |
+| `ESC[1K` | Erase from the start of the row to the cursor |
+| `ESC[2K` | Erase the row |
+| `ESC[0J` | Erase from the cursor to the end of the screen |
+| `ESC[1J` | Erase from the start of the screen to the cursor |
+| `ESC[2J` | Clear the screen and home the cursor |
+| `ESC[nS` | Scroll up *n* rows (default 1) |
+| `ESC[?4h`, `ESC[?4l` | Smooth, jump scrolling |
 
-### Extensions: `ESC[Z<cmd>;<args>Z`
+Erasing fills with the background colour.
 
-Numbers are decimal; `ESC[z...Z` (small z) takes hexadecimal arguments.
-Colours are 0–15.
+### Colours
 
-| Group | Commands |
+`ESC[n;n;…m` applies each parameter in turn:
+
+| Parameter | Action |
 | --- | --- |
-| Text | 0 write a character at the cursor; 2 / 3 set foreground / background |
-| Screen memory | 4 copy pixels, 5 fill pixels, 6 scroll up, 7 scroll left |
-| Double buffering | 8 copy show → draw, 9 swap at the next frame, 10 on (copy or swap mode), 11 off |
-| Console sprites and tiles | 12–17 load, draw, erase, move, hide, refresh sprites; 18–19 load and draw tiles |
-| Drawing | 20 pixel, 21 character at a pixel position, 22 line, 23 / 24 rectangle / filled, 25 / 26 circle / filled, 27 / 28 rounded rectangle / filled |
-| Sound | 1: **does nothing** on this card (no sound pin) |
+| 0 | White on black, bold off |
+| 1 | Bold: codes 30–36 select the bright colours |
+| 7 | Swap foreground and background |
+| 22 | Bold off |
+| 30–36 | Foreground colour 0–6 |
+| 37 | Foreground white (15) |
+| 38;5;*n* | Foreground colour *n* (0–15) |
+| 39 | Foreground white |
+| 40–46 | Background colour 0–6 |
+| 47 | Background white (15) |
+| 48;5;*n* | Background colour *n* (0–15) |
+| 49 | Background black |
+| 90–96 | Foreground colour 8–14 |
+| 100–106 | Background colour 8–14 |
 
-For example, a filled red circle at (320, 240), radius 50:
+Colour numbers are palette entries ([Console colours](04-palette.md#console-colours)).
+
+## Extended commands
+
+```
+ESC [ Z cmd ; arg ; … Z        decimal arguments
+ESC [ z cmd ; arg ; … Z        hexadecimal arguments
+```
+
+Coordinates are pixels, (0, 0) top left, up to (639, 479). Colours are
+0–15; where a colour argument is optional, the foreground colour is used.
+
+### Text and screen
+
+| Command | Arguments | Action |
+| --- | --- | --- |
+| 0 | *char* | Write character code *char* at the cursor, even a control code |
+| 1 | *value* | Sound: does nothing |
+| 2 | *colour* | Set the foreground colour |
+| 3 | *colour* | Set the background colour |
+| 4 | *x1*; *y1*; *x2*; *y2*; *len* | Copy *len* pixels from (*x1*, *y1*) to (*x2*, *y2*), in reading order |
+| 5 | *x*; *y*; *byte*; *len* | Fill *len* pixels from (*x*, *y*) with *byte* (2 pixels: high and low nibble) |
+| 6 | *lines* | Scroll the picture up *lines* pixels |
+| 7 | *pixels* | Scroll the picture left *pixels* pixels |
+
+### Double buffering
+
+| Command | Arguments | Action |
+| --- | --- | --- |
+| 8 | | Copy the shown picture to the drawing buffer |
+| 9 | | Show the drawing buffer at the next frame |
+| 10 | *mode* | Enable double buffering. *mode* 1: command 9 swaps the buffers; 0 or absent: command 9 copies |
+| 11 | | Disable double buffering |
+
+With double buffering on, drawing goes to a hidden picture, shown with
+command 9. It affects mode 0 only.
+
+### Drawing
+
+| Command | Arguments | Action |
+| --- | --- | --- |
+| 20 | *x*; *y* | Pixel in the foreground colour |
+| 21 | *x*; *y*; *char* | Character at a pixel position |
+| 22 | *x1*; *y1*; *x2*; *y2* [; *colour*] | Line |
+| 23 | *x*; *y*; *w*; *h* [; *colour*] | Rectangle |
+| 24 | *x*; *y*; *w*; *h* [; *colour*] | Filled rectangle |
+| 25 | *x*; *y*; *r* [; *colour*] | Circle |
+| 26 | *x*; *y*; *r* [; *colour*] | Filled circle |
+| 27 | *x*; *y*; *w*; *h*; *r* | Rounded rectangle, foreground colour |
+| 28 | *x*; *y*; *w*; *h*; *r* | Filled rounded rectangle, foreground colour |
+
+Example: a filled red circle of radius 50 at the centre:
 
 ```
 ESC[Z26;320;240;50;1Z
 ```
 
-## Console sprites vs. video chip sprites
+### Console sprites and tiles
 
-The console has its own "sprites" (commands 12–17). They are a different
-thing from the video chip's sprites:
+Positions are sent with 1000 added (`x + 1000`, `y + 1000`), so they can
+be negative.
 
-| | Console sprites (mode 0) | Video chip sprites (mode 1) |
+| Command | Arguments | Action |
 | --- | --- | --- |
-| How many | 32 | 64 |
-| Sizes | 16 or 32 wide, 1–255 high | 8–64 × 8–64 |
-| Colours | 16 console colours + transparent | 15 or 255 from the palette + transparent |
-| Drawn by | painting into the framebuffer, saving what was under it | the chip, every frame; nothing is painted |
-| Moving | a slow escape code, background restored by the Pico | 4 register writes |
-| Data | RGB332 bytes sent through `$8800` | patterns in video memory |
+| 12 | *n*; *w*; *h* | Load sprite *n* (0–31), *w* = 16 or 32 pixels, *h* = 1–255 rows. Followed by *w* × *h* data bytes |
+| 13 | *n*; *x*; *y*; *erase* | Draw sprite *n*; *erase* ≠ 0 removes it from its old position first |
+| 14 | *n* | Erase sprite *n*, restoring the picture under it |
+| 15 | *n*; *x*; *y* | Move sprite *n* |
+| 16 | *n* | Hide sprite *n* |
+| 17 | | Redraw all sprites |
+| 18 | *n*; *w*; *h* | Load tile *n* (0–31); data bytes follow as for sprites |
+| 19 | *n*; *x*; *y* | Draw tile *n* |
 
-For games, use the video chip. The console's sprites are useful for adding
-a pointer or icon to a text screen in mode 0.
+Data bytes are one pixel each, in RGB332; `$FB` is transparent.
 
-## Mixing the console with the video chip
+Console sprites are painted into the console picture. They are unrelated
+to the video chip's [sprites](07-sprites.md):
 
-The two run side by side:
+| | Console sprites | Video chip sprites |
+| --- | --- | --- |
+| Mode | 0 | 1 |
+| Number | 32 | 64 |
+| Size | 16 or 32 × 1–255 | 8–64 × 8–64 |
+| Colours | 16 + transparent | 15 or 255 + transparent |
+| Moving | One escape sequence; the card restores the picture under it | 4 register writes |
 
-- **The console keeps working in mode 1**, drawing into its own 640×480
-  picture in the background. Anything printed while in mode 1 is there when
-  you switch back to mode 0.
-- **Text on top of mode 1 graphics** is done with a tile layer and a font
-  ([Tiles and tile maps](05-tiles-and-maps.md#text-on-a-tile-layer)), not
-  with the console.
-- **Switching modes** is a single write to `MODE`; do it in vertical blank
-  for a clean change ([Display modes and layers](03-modes-and-layers.md#switching)).
-- **Palette entries 0–15** are shared. Changing them changes the console's
-  colours, which is handy (themes, fades) but means mode 1 graphics that use
-  bank 0 also change the console.
-- The vertical blank interrupt works in mode 0 too, so `SEI` + `WAI` timing
-  works for console programs (for smooth text animation, say).
+## Console and video chip together
 
-### Example: a title screen, then text
+| | |
+| --- | --- |
+| Text in mode 1 | The console draws into its own picture, shown when `MODE` returns to 0 |
+| Text over mode 1 graphics | Use a tile layer and a font ([Text on a tile layer](05-tiles-and-maps.md#text-on-a-tile-layer)) |
+| Colours | Entries 0–15 are shared with bank 0 |
+| Vertical blank interrupt | Raised in mode 0 too |
 
 ```asm
-        ; ... set up and show a mode 1 title screen ...
+        ; mode 1 title screen shown; wait for a key, then return to text
         jsr wait_key
-
         jsr wait_frame
         VADDR REG_MODE
-        VPUT 0                  ; back to the console
-        ; put the console colours back if the title changed entries 0-15
-        ; ... then print as usual
+        VPUT 0                  ; console
+        ; restore entries 0-15 if the title changed them, then print
 ```
-
-## Console double buffering
-
-The console has its own double buffering (escape codes 8–11): drawing
-commands go to a hidden copy of the screen, which is shown at the next frame
-when you ask for it. It only affects mode 0, and it uses the card's memory
-(the two console screens take 300 KB of the Pico's 520 KB; video memory is
-separate).

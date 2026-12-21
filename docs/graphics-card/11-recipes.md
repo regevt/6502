@@ -1,16 +1,17 @@
 # 11. Recipes
 
-[← The text console](10-console.md) · [Contents](README.md) · [Next: Emulator and tools →](12-emulator-and-tools.md)
-
-Ready-made routines for common jobs. They are all in
+Routines for common jobs. All of them are in
 [`examples/recipes.s`](examples/recipes.s), which assembles and runs as a
-demo (lines and pixels on a bitmap, tile text, a moving sprite, then a
-palette fade), so the code here has been run in the emulator.
+demonstration: lines and pixels on a bitmap, tile text, a moving sprite,
+then a palette fade.
+
+The examples use the assembler macros [`VADDR`](../appendix/l-macros.md#vaddr), [`VPUT`](../appendix/l-macros.md#vput) from `video.inc`
+([Appendix L](../appendix/l-macros.md)).
 
 ![The recipes demo](images/recipes-demo.png)
 
-All routines use [`video.inc`](examples/video.inc) and these zero-page
-variables (move them to suit your program):
+The routines use [`video.inc`](examples/video.inc) and these zero-page
+variables:
 
 ```asm
 ptr     = $80           ; 2 bytes: source pointer
@@ -30,7 +31,7 @@ step    = $8D
 
 - [Wait for a frame](#wait-for-a-frame)
 - [Set the video address from variables](#set-the-video-address-from-variables)
-- [Copy a block from 6502 RAM](#copy-a-block-from-6502-ram)
+- [Copy a block from CPU RAM](#copy-a-block-from-cpu-ram)
 - [Fill video memory](#fill-video-memory)
 - [Set one palette entry from registers](#set-one-palette-entry-from-registers)
 - [Fade the palette to black](#fade-the-palette-to-black)
@@ -72,7 +73,7 @@ vaddr_var:
         rts
 ```
 
-## Copy a block from 6502 RAM
+## Copy a block from CPU RAM
 
 Copies `cnt` bytes from `(ptr)` to the current video address. About 20
 cycles a byte. `ptr` is changed.
@@ -345,12 +346,12 @@ collide:
         rts
 ```
 
-Make the boxes a little smaller than the sprites so near misses don't count.
+Boxes a little smaller than the sprites ignore near misses.
 
 ## Write one map column
 
 For scrolling through a level wider than the map
-([Tiles and tile maps](05-tiles-and-maps.md#scrolling-further-than-the-map)).
+([Tiles and tile maps](05-tiles-and-maps.md#long-levels)).
 Writes 30 map entries from `(ptr)` (2 bytes each, top to bottom) into
 column A of a 64-wide map at `MAP`:
 
@@ -428,7 +429,7 @@ print_tiles:
 ```
 
 For a 32-wide map, the row step is 64 bytes instead of 128. To turn the 1-bit
-TMS9918 font into tiles, see `expand_font` in
+font in `6502/boot/hardware/font.s` into tiles, see `expand_font` in
 [`6502/programs/video_test.s`](../../6502/programs/video_test.s).
 
 ## Plot a pixel on an 8bpp bitmap
@@ -490,7 +491,7 @@ A filled rectangle is one `hline8` per row.
 
 ## Program skeleton
 
-A starting point for a mode 1 program:
+Outline of a mode 1 program:
 
 ```asm
 .setcpu "65C02"
@@ -502,7 +503,7 @@ start:
         ldx #$ff
         txs
         lda #$7f
-        sta $800E               ; VIA interrupts off (see chapter 9)
+        sta $800E               ; VIA interrupts off
 
         VADDR REG_MODE          ; screen off while loading: console mode,
         VPUT 0                  ; no interrupts yet

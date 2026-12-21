@@ -24,7 +24,7 @@ generated/rom_defs.o: generated/rom_defs.s
 		generated/rom_defs.s
 
 generated/rom_defs.s: boot.dbg
-	python3 generated/generate_rom_defs.py
+	python3 ../tools/generate_rom_defs.py
 
 clean:
 	rm -f boot.o boot.bin boot.dbg generated/rom_defs.s generated/rom_defs.o

@@ -1,4 +1,4 @@
-; video_test.s - shows off the planned Pico video chip (docs/video-chip.md).
+; video_test.s - shows off the graphics card (docs/graphics-card/).
 ;
 ; Load at $0400 and run it (emulator: Load binary..., address 0400, set PC).
 ; It runs until reset:

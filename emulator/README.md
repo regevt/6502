@@ -88,7 +88,7 @@ every byte the ROM stores there (`STA VDP_BASE` in `ACIAout` and `ECHO`) goes
 to the console. For the older wiring through VIA pins, give `via`, `dataPort`,
 `strobePort`, `strobeMask` and `edge` instead of `region`.
 
-`"videoChip": true` adds the planned video chip (see `../docs/video-chip.md`):
+`"videoChip": true` adds the graphics card's video chip (see `../docs/graphics-card/`):
 A0/A1 pick one of four registers, with the console on $8800 as before, plus
 tile layers, sprites, a 4096-colour palette, a copper list and a vertical-blank
 interrupt. `6502/programs/video_test.s` shows it off. `npm run shot -- <program.bin>

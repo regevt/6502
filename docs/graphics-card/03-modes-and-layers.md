@@ -1,118 +1,92 @@
 # 3. Display modes and layers
 
-[← Registers and video memory](02-registers-and-memory.md) · [Contents](README.md) · [Next: The palette →](04-palette.md)
+## Modes
 
-## Two modes
+`MODE` (`$1F400`) selects the picture.
 
-The `MODE` register (`$1F400`) picks what the screen shows.
+| `MODE` | Picture | Driven by |
+| --- | --- | --- |
+| 0 | Text console: 640×480, 16 colours, 80×30 characters | Bytes written to `$8800` ([The text console](10-console.md)) |
+| 1 | 320×240: backdrop, layer 0, layer 1, 64 sprites | Video memory |
 
-### Mode 0: console
+In mode 0 the 16 console colours are palette entries 0–15.
 
-The JJ6502 console: 640×480 pixels, 16 colours, an 80×30 text screen (with
-the default font) plus its own drawing commands, all driven by bytes written
-to `$8800`. This is the power-on mode, so the boot ROM, the monitor and BASIC
-work as before. See [The text console](10-console.md).
-
-The only new thing in mode 0: the 16 console colours come from **palette
-entries 0–15**, so you can change them (an amber or green-screen look, or a
-fade to black) with the same palette writes as in mode 1.
-
-### Mode 1: layers and sprites
-
-A 320×240 picture made of:
-
-- a **backdrop** colour,
-- **layer 0** and **layer 1**, each either a scrolling tile map or a bitmap,
-- up to **64 sprites**, at one of three depths,
-
-drawn through the 256-entry palette. Every pixel is shown as a 2×2 block on
-the 640×480 VGA screen.
+In mode 1 each pixel is shown as a 2×2 block on VGA, or one pixel on one
+line on a TV.
 
 ### Switching
 
-Switching is instant: write `MODE` and the next line drawn uses the new mode.
-The console keeps running in mode 1, with its 640×480 picture kept in the
-background, so text written to `$8800` while in mode 1 appears when you
-switch back to mode 0. Video memory is untouched by switching, and the
-console never uses it. A program can, for example, show a title screen in
-mode 1, switch to mode 0 to show a high score table with `printf`-style
-text, and switch back.
+A write to `MODE` takes effect on the next line drawn. The console keeps
+running in mode 1: text written to `$8800` in mode 1 is on screen when the
+program returns to mode 0. Switching does not change video memory, and the
+console does not use video memory.
 
-Because it switches on the next line, switch in vertical blank, or the
-frame you switch in will show the top of one mode and the bottom of the
-other.
+> **Note:** switch modes during vertical blank. Otherwise the frame shows
+> one mode at the top and the other at the bottom.
 
-## How a mode 1 line is drawn
+## Drawing order
 
-For each of the 240 lines, the chip starts with every pixel set to the
-backdrop and then draws on top, back to front:
+For each of the 240 lines, the card starts from the backdrop and draws,
+back to front:
 
 ```
-  front ▲   6. sprites at depth 3 ("front")
+  front ▲   6. sprites, depth 3
         │   5. layer 1
-        │   4. sprites at depth 2 ("middle")
+        │   4. sprites, depth 2
         │   3. layer 0
-        │   2. sprites at depth 1 ("behind")
+        │   2. sprites, depth 1
   back  │   1. BACKDROP colour
 ```
 
-Pixel value **0 is transparent** everywhere: in tiles, bitmaps and sprite
-patterns. Wherever a layer or sprite has pixel value 0, whatever was below
-shows through. If every layer and sprite is transparent at a point, you see
-the backdrop.
+Each pixel's value, 0–255, is then looked up in the palette.
 
-Then each pixel's value (0–255) is looked up in the palette to get its
-colour.
+- **Pixel value 0 is transparent** in tiles, bitmaps and sprite patterns:
+  what is below shows through.
+- Transparency depends on the pixel value, not the colour. Palette entry
+  0 shows only as the backdrop (when `BACKDROP` = 0) and in the console.
+- Among sprites at the same depth, the **lower-numbered sprite is in
+  front**.
 
-Things to note:
+## Layer types
 
-- "Transparent" is about the **pixel value**, not the colour. A 4bpp pixel of
-  value 0 is transparent whatever palette bank it uses, and palette entry 0
-  is only ever seen as the backdrop (if `BACKDROP` is 0) or as a console
-  colour.
-- Sprites "behind" layer 0 are only visible where layer 0 is transparent.
-  This is how a character walks behind a tree in the foreground layer.
-- Among sprites at the same depth, a **lower sprite number is on top**.
-- The backdrop counts as the bottom layer. Using a backdrop and one layer
-  with lots of transparent tiles is cheaper than filling a whole layer.
+Bits 1–2 of a layer's `CONFIG` select its type:
 
-## Choosing layer types
+| Type | Value | Pixels | Colours | Memory for one screen |
+| --- | --- | --- | --- | --- |
+| 4bpp tiles | 0 | Tile map + 8×8 tiles | 15 + transparent per tile, from one of 16 banks | 2 KB map + 32 bytes a tile |
+| 8bpp tiles | 1 | Tile map + 8×8 tiles | 255 + transparent | 2 KB map + 64 bytes a tile |
+| 8bpp bitmap | 2 | 1 byte a pixel | 255 + transparent | 76,800 bytes |
+| 4bpp bitmap | 3 | 4 bits a pixel | 15 + transparent, one bank | 38,400 bytes |
 
-Each layer has a type, set by bits 1–2 of its `CONFIG` register:
+Each layer has its own type. Details: [Tiles and tile maps](05-tiles-and-maps.md),
+[Bitmaps](06-bitmaps.md).
 
-| Type | Value | Pixels from | Colours | Memory for a screenful | Good for |
-| --- | --- | --- | --- | --- | --- |
-| 4bpp tiles | 0 | tile map + 8×8 tiles | 16 per tile, from one of 16 banks | 2 KB map + tiles | most game backgrounds, text |
-| 8bpp tiles | 1 | tile map + 8×8 tiles | 256 per tile | 2 KB map + tiles (twice as big) | detailed artwork |
-| 8bpp bitmap | 2 | one byte a pixel | 256 | 75 KB | drawing, plotting, pictures |
-| 4bpp bitmap | 3 | half a byte a pixel | 16, from one bank | 37.5 KB | drawing with less memory |
+> **Note:** two 8bpp bitmaps (153,600 bytes) do not fit in the 124 KB of
+> video RAM.
 
-Each layer has its own type: layer 0 can be a bitmap with a tile layer of
-text on top, for example. The two layers can't both be 8bpp bitmaps of
-different pictures and leave room for much else: 2 × 75 KB is more than the
-120 KB of video RAM.
+## Typical configurations
 
-## Common setups
-
-| What you want | Layer 0 | Layer 1 | Sprites |
+| Use | Layer 0 | Layer 1 | Sprites |
 | --- | --- | --- | --- |
-| Platform game | scrolling 4bpp tiles: the level | 4bpp tiles: the score line (not scrolled), or a parallax front layer | player, enemies at depth 2 or 3 |
-| Shoot-'em-up | 4bpp tiles: far stars, scrolled slowly | 4bpp tiles: near ground, scrolled fast | ships and bullets at depth 3 |
-| Paint program | 8bpp bitmap | 4bpp tiles: menus and text | mouse pointer at depth 3 |
-| Graphing | 4bpp bitmap | 4bpp tiles: axes labels | off |
-| Text adventure with pictures | 8bpp tiles: the picture at the top | 4bpp tiles: the text at the bottom | off |
+| Platform game | 4bpp tiles, scrolling: the level | 4bpp tiles: status line or foreground | Player, enemies at depth 2 or 3 |
+| Shooter | 4bpp tiles: distant background, slow | 4bpp tiles: near ground, fast | Ships, bullets at depth 3 |
+| Paint program | 8bpp bitmap | 4bpp tiles: menus, text | Pointer at depth 3 |
+| Graph plotting | 4bpp bitmap | 4bpp tiles: labels | Off |
+| Picture and text | 8bpp tiles: picture | 4bpp tiles: text | Off |
 
-The demo in [`6502/programs/video_test.s`](../../6502/programs/video_test.s) shows two
-of these: scene 1 (tile layers + sprites) and scene 2 (an 8bpp bitmap):
+The two scenes of [`video_test.s`](../../6502/programs/video_test.s): two tile layers with
+sprites, and an 8bpp bitmap with a text layer.
 
 ![Tile scene](images/video_test-tiles.png)
 ![Bitmap scene](images/video_test-bitmap.png)
 
-## Turning things off
+## Switching things off
 
-- A layer is off when bit 0 of its `CONFIG` is 0. An off layer costs nothing.
-- All sprites are off when `SPRITE_CTRL` is 0; one sprite is off when its
-  depth bits are 0.
-- With both layers and sprites off, mode 1 shows only the backdrop. That,
-  plus the copper changing palette entry `BACKDROP` on each line, is enough
-  for a full-screen colour gradient with no graphics data at all.
+| To switch off | Write |
+| --- | --- |
+| A layer | 0 to bit 0 of its `CONFIG` |
+| All sprites | 0 to `SPRITE_CTRL` |
+| One sprite | 0 to the depth bits of its `ATTR` |
+| The copper | 0 to `COPPER_CTRL` |
+
+With both layers and the sprites off, mode 1 shows only the backdrop.

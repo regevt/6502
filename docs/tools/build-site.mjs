@@ -18,7 +18,12 @@ import { highlight, langOf } from './highlight.mjs';
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.resolve(TOOLS, '..');
 const PROJECT = path.resolve(DOCS, '..');
-const PROJECTS = path.resolve(PROJECT, '..');          // sibling repos (firmware, JJ6502)
+const PROJECTS = path.resolve(PROJECT, '..');          // sibling repositories, for links outside this one
+
+// A source file's name on the site: from the repository's root, so the
+// checkout's folder name (6502-repo here, 6502 on GitHub) does not matter.
+const sourceName = (abs) =>
+  abs.startsWith(PROJECT + path.sep) ? path.relative(PROJECT, abs) : path.relative(PROJECTS, abs);
 const OUT = path.join(DOCS, 'site');
 const book = JSON.parse(fs.readFileSync(path.join(DOCS, 'book.json'), 'utf8'));
 
@@ -53,7 +58,7 @@ const TEXT = /\.(s|inc|asm|c|h|pio|cfg|json|txt|md|mjs|js|ts|py|bas|cmake)$|(^|\
 
 function outFor(abs) {
   if (abs.startsWith(DOCS + path.sep)) return path.join(OUT, path.relative(DOCS, abs));
-  return path.join(OUT, 'source', path.relative(PROJECTS, abs));
+  return path.join(OUT, 'source', sourceName(abs));
 }
 
 function rel(fromOut, toOut) {
@@ -98,7 +103,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 function sidebar(current, outFile) {
   const link = (p) => {
     const cls = p === current ? ' class="current"' : '';
-    const num = p.title.match(/^(\d+)\.\s+(.*)$/);
+    const num = p.title.match(/^(\d+|[A-Z])\.\s+(.*)$/);
     const label = num ? `<span class="num">${num[1]}</span>${esc(num[2])}` : esc(p.title);
     return `<li><a${cls} href="${rel(outFile, p.out)}">${label}</a></li>`;
   };
@@ -205,7 +210,7 @@ let pending;
 while ((pending = [...sources.entries()].filter(([, s]) => !s.done)).length) {
   for (const [abs, s] of pending) {
     s.done = true;
-    const name = path.relative(PROJECTS, abs);
+    const name = sourceName(abs);
     const raw = fs.readFileSync(abs, 'utf8');
     let body;
     if (/\.md$/i.test(abs)) {

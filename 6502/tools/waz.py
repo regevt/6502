@@ -1,6 +1,6 @@
 """Turn a program binary into input for the Wozmon monitor.
 
-    python3 waz.py [program.bin] [-a 0400] [-o waz.txt] [--no-run]
+    python3 tools/waz.py [program.bin] [-a 0400] [-o waz.txt] [--no-run]
 
 Writes one line per 16 bytes ("0400: 78 D8 ..."), then "0400 R" to run it,
 to waz.txt, and copies it to the clipboard when pyperclip is installed.
@@ -11,11 +11,14 @@ with a short delay between characters (about 2 ms), because the monitor
 echoes every character and is slower than the serial line.
 """
 import argparse
+import os
 import sys
 
+DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "programs", "program.bin")
+
 parser = argparse.ArgumentParser(description="Make Wozmon input from a program binary.")
-parser.add_argument("binary", nargs="?", default="programs/program.bin",
-                    help="program to load (default: programs/program.bin)")
+parser.add_argument("binary", nargs="?", default=DEFAULT,
+                    help="program to load (default: 6502/programs/program.bin)")
 parser.add_argument("-a", "--address", default="0400",
                     help="load address in hex (default: 0400)")
 parser.add_argument("-o", "--output", default="waz.txt",

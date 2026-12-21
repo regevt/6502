@@ -1,100 +1,96 @@
 # 7. The VIA
 
-The **W65C22S** Versatile Interface Adapter at `$8000` is the computer's
-general-purpose I/O chip: two 8-bit ports, two 16-bit timers, a shift
-register, and four handshake lines (CA1, CA2, CB1, CB2) that can raise
-interrupts. Its ports come out on headers **J4** (port A) and **J5** (port B).
-Datasheet: [w65c22.pdf](../datasheets/w65c22.pdf).
+The **W65C22S** Versatile Interface Adapter at `$8000` has two 8-bit ports,
+two 16-bit timers, a shift register and four handshake lines. Port A is on
+header J4, port B on J5. Datasheet: [w65c22.pdf](../datasheets/w65c22.pdf).
 
 ## Registers
 
-| Address | Name | Register |
+| Address | Name | Access | Function |
+| --- | --- | --- | --- |
+| `$8000` | `VIA_PORTB` | R/W | Port B data |
+| `$8001` | `VIA_PORTA` | R/W | Port A data, with handshake |
+| `$8002` | `VIA_DDRB` | R/W | Port B direction: 1 = output |
+| `$8003` | `VIA_DDRA` | R/W | Port A direction: 1 = output |
+| `$8004` | `VIA_T1C_L` | R/W | R: timer 1 counter low; clears the T1 flag. W: latch low |
+| `$8005` | `VIA_T1C_H` | R/W | Timer 1 counter high. W: load and start |
+| `$8006` | `VIA_T1L_L` | R/W | Timer 1 latch low |
+| `$8007` | `VIA_T1L_H` | R/W | Timer 1 latch high |
+| `$8008` | `VIA_T2C_L` | R/W | R: timer 2 counter low; clears the T2 flag. W: latch low |
+| `$8009` | `VIA_T2C_H` | R/W | Timer 2 counter high. W: load and start |
+| `$800A` | `VIA_SR` | R/W | Shift register |
+| `$800B` | `VIA_ACR` | R/W | Auxiliary control |
+| `$800C` | `VIA_PCR` | R/W | Peripheral control |
+| `$800D` | `VIA_IFR` | R/W | Interrupt flags |
+| `$800E` | `VIA_IER` | R/W | Interrupt enable |
+| `$800F` | `VIA_PORTA_2` | R/W | Port A data, no handshake |
+
+Names are from `6502/boot/hardware/via.s`. The registers repeat through
+`$83FF`.
+
+### IFR and IER
+
+| Bit | IFR | IER |
 | --- | --- | --- |
-| `$8000` | `VIA_PORTB` | ORB / IRB: port B data |
-| `$8001` | `VIA_PORTA` | ORA / IRA: port A data (with handshake) |
-| `$8002` | `VIA_DDRB` | port B direction: 1 = output |
-| `$8003` | `VIA_DDRA` | port A direction: 1 = output |
-| `$8004` | `VIA_T1C_L` | timer 1 counter low (read clears T1's flag) / latch low |
-| `$8005` | `VIA_T1C_H` | timer 1 counter high (write starts the timer) |
-| `$8006` | `VIA_T1L_L` | timer 1 latch low |
-| `$8007` | `VIA_T1L_H` | timer 1 latch high |
-| `$8008` | `VIA_T2C_L` | timer 2 low |
-| `$8009` | `VIA_T2C_H` | timer 2 high (write starts it) |
-| `$800A` | `VIA_SR` | shift register |
-| `$800B` | `VIA_ACR` | auxiliary control: timer modes, shift register mode, latching |
-| `$800C` | `VIA_PCR` | peripheral control: CA1/CA2/CB1/CB2 modes |
-| `$800D` | `VIA_IFR` | interrupt flags |
-| `$800E` | `VIA_IER` | interrupt enable |
-| `$800F` | `VIA_PORTA_2` | port A data, without handshake |
+| 7 | Any enabled flag set (/IRQ active) | W: 1 = set the bits written as 1; 0 = clear them |
+| 6 | Timer 1 | Timer 1 |
+| 5 | Timer 2 | Timer 2 |
+| 4 | CB1 edge | CB1 edge |
+| 3 | CB2 edge | CB2 edge |
+| 2 | Shift register | Shift register |
+| 1 | CA1 edge | CA1 edge |
+| 0 | CA2 edge | CA2 edge |
 
-The names are from `6502/boot/hardware/via.s`.
+Clear a flag by writing 1 to it in IFR, or by reading or writing the port
+that goes with it. `LDA #$7F`, `STA VIA_IER` disables all VIA interrupts.
 
-### Interrupt flags and enables
+### PCR
 
-| Bit | Source |
+| Bits | Function | Monitor setting |
+| --- | --- | --- |
+| 0 | CA1 edge: 0 falling, 1 rising | Rising |
+| 1–3 | CA2 mode | Input, falling edge |
+| 4 | CB1 edge: 0 falling, 1 rising | Rising (keyboard strobe) |
+| 5–7 | CB2 mode | Input, falling edge |
+
+### ACR
+
+| Bits | Function |
 | --- | --- |
-| 7 | IFR: any enabled flag set (the /IRQ output). IER: write 1 = set the bits that are 1, 0 = clear them |
-| 6 | timer 1 |
-| 5 | timer 2 |
-| 4 | CB1 edge |
-| 3 | CB2 edge |
-| 2 | shift register |
-| 1 | CA1 edge |
-| 0 | CA2 edge |
+| 7 | 1 = timer 1 drives PB7 |
+| 6 | Timer 1: 0 one-shot, 1 free-running |
+| 5 | Timer 2: 0 one-shot, 1 count PB6 pulses |
+| 2–4 | Shift register mode |
+| 1 | Port B input latching |
+| 0 | Port A input latching |
 
-Writing to IER: `%1xxxxxxx` enables the sources whose bits are 1;
-`%0xxxxxxx` disables them. `LDA #$7F`, `STA VIA_IER` turns all of them off.
-Clear a flag by writing 1 to it in IFR (or by reading/writing the port that
-goes with it).
+> **Note:** PB7 belongs to the keyboard adapter. Keep ACR bit 7 at 0.
 
-### PCR: edge modes
-
-| Bits | Line | Setting used here |
-| --- | --- | --- |
-| 0 | CA1 edge: 0 falling, 1 rising | monitor: rising |
-| 1–3 | CA2 mode | input, falling edge |
-| 4 | CB1 edge: 0 falling, 1 rising | rising (keyboard strobe) |
-| 5–7 | CB2 mode | input, falling edge |
-
-## What each pin does on this machine
+## Port pins
 
 ### Port A (J4)
 
-| Pin | Used for | Direction |
+| Pin | Function | Direction |
 | --- | --- | --- |
-| PA0 | speaker | output |
-| PA1 | free | |
-| PA2 | SD card CLK | output |
-| PA3 | SD card CS (active low) | output |
-| PA4 | SD card MISO (data from the card) | input |
-| PA5 | SD card MOSI (data to the card) | output |
-| PA6, PA7 | free | |
-| CA1 | free (the monitor enables its interrupt: see [Known issues](14-known-issues.md)) | |
-| CA2 | free | |
+| PA0 | Speaker | Out |
+| PA1 | Free | |
+| PA2 | SD card CLK | Out |
+| PA3 | SD card /CS | Out |
+| PA4 | SD card MISO | In |
+| PA5 | SD card MOSI | Out |
+| PA6, PA7 | Free | |
+| CA1, CA2 | Free | |
 
 ### Port B (J5)
 
-| Pin | Used for | Direction |
+| Pin | Function | Direction |
 | --- | --- | --- |
-| PB0–PB6 | keyboard: 7-bit ASCII from the adapter | input |
-| PB7 | keyboard adapter (always 0) | input |
-| CB1 | keyboard strobe: a rising edge per key | interrupt |
-| CB2 | free | |
+| PB0–PB6 | Keyboard: 7-bit ASCII | In |
+| PB7 | Keyboard adapter (always 0) | In |
+| CB1 | Keyboard strobe, rising edge per key | Interrupt |
+| CB2 | Free | |
 
-### Header pinout
-
-Both headers are 2×6, with power on the first two pins:
-
-| J4 pin | Signal | | J5 pin | Signal |
-| --- | --- | --- | --- | --- |
-| 1 | +5 V | | 1 | +5 V |
-| 2 | GND | | 2 | GND |
-| 3 | CA1 | | 3 | CB1 |
-| 4 | CA2 | | 4 | CB2 |
-| 5, 6 | PA0, PA1 | | 5, 6 | PB0, PB1 |
-| 7, 8 | PA2, PA3 | | 7, 8 | PB2, PB3 |
-| 9, 10 | PA4, PA5 | | 9, 10 | PB4, PB5 |
-| 11, 12 | PA6, PA7 | | 11, 12 | PB6, PB7 |
+Header pinouts are in [Connectors](../appendix/d-connectors.md#j4-and-j5-via-ports).
 
 ## Using the ports
 
@@ -102,47 +98,44 @@ Both headers are 2×6, with power on the first two pins:
         lda #%00101101          ; PA0, PA2, PA3, PA5 outputs
         sta VIA_DDRA
         lda VIA_PORTA
-        ora #%00000001          ; PA0 high
+        ora #%00000001          ; PA0 high, other pins unchanged
         sta VIA_PORTA
 ```
 
-Read-modify-write the port so you don't disturb the other pins (and do it
-with interrupts off if an interrupt handler also writes the port).
+Reading a port returns the written value for output pins and the pin level
+for input pins.
 
-Reading an output pin returns the value you wrote; reading an input pin
-returns the level on it.
+> **Note:** change port bits with read-modify-write, and with interrupts
+> disabled if an interrupt handler writes the same port.
 
 ## Timers
 
-The timers count down at the CPU clock rate (PHI2).
+The timers count down at the CPU clock rate.
 
-**Timer 1** can be one-shot or free-running (ACR bits 6–7). Free-running
-with the latch set to *n*, it sets its flag every *n* + 2 cycles: a steady
-"tick" interrupt. It can also toggle PB7, but on this machine PB7 belongs to
-the keyboard adapter, so don't enable that (ACR bit 7).
+**Timer 1**, free-running with latch *n*, sets its flag every *n* + 2
+cycles:
 
 ```asm
-; Timer 1: an interrupt every 10,000 cycles
-        lda #%01000000          ; T1 free-running, PB7 untouched
+; Timer 1 interrupt every 10,000 cycles
+        lda #%01000000          ; T1 free-running, PB7 not driven
         sta VIA_ACR
         lda #<(10000 - 2)
         sta VIA_T1C_L
         lda #>(10000 - 2)
-        sta VIA_T1C_H           ; starts counting
+        sta VIA_T1C_H           ; load and start
         lda #%11000000          ; enable the T1 interrupt
         sta VIA_IER
 ```
 
-**Timer 2** is a one-shot (or counts pulses on PB6). Handy for a delay you
-poll: write the count, then wait for IFR bit 5.
+**Timer 2** is a one-shot, or counts pulses on PB6. For a delay, write the
+count and poll IFR bit 5.
 
-Remember that both ROMs' interrupt handlers treat every interrupt as a key
-press. Enable timer interrupts only with your own handler, or poll the flags
-in IFR with interrupts off.
+> **Note:** the ROMs' interrupt handlers take every interrupt as a key.
+> Enable timer interrupts only with your own handler
+> ([Your own interrupt handler](05-monitor.md#your-own-interrupt-handler)),
+> or poll IFR with interrupts disabled.
 
-## The shift register
+## Shift register
 
-The shift register can send or receive 8 bits on CB2 with a clock on CB1. On
-this machine CB1 is the keyboard strobe, so the shift register can't be used
-without moving the keyboard. (It would make a much faster SD card interface
-than bit-banging; something to consider for a future board.)
+The shift register clocks data on CB1. CB1 is the keyboard strobe, so the
+shift register cannot be used on this machine.

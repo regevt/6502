@@ -11,8 +11,8 @@ sprites, a 4096-colour palette and a copper on `$8801–$8803`.
   (its resistor ladders; remove its three 75 Ω resistors to ground, or the
   picture is half as bright).
 - **Manual:** `../docs/site/index.html` (build it with `make docs` at the top
-  of the repository), part II "The graphics card". Wiring: chapter 1,
-  Hardware.
+  of the repository), part II "The graphics card". Wiring: appendix E,
+  Graphics card hardware.
 
 Running on the real card over VGA (SCART not tried yet). The emulator in
 `../emulator` shows what it should look like (`"output"` and `"rgb333"` in

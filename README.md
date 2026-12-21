@@ -5,7 +5,7 @@ graphics card for it, and a desktop emulator of both.
 
 | Folder | What |
 | --- | --- |
-| [`6502/`](6502) | The computer: Wozmon-style monitor and EhBASIC ROMs, programs |
+| [`6502/`](6502) | The computer: Wozmon-style monitor and EhBASIC ROMs, programs, Python tools |
 | [`graphics-card/`](graphics-card) | The Pico 2 firmware: VGA or SCART, tiles, sprites, copper |
 | [`emulator/`](emulator) | The emulator (Electron), graphics card included |
 | [`docs/`](docs) | The book, datasheets and the schematic |
@@ -20,7 +20,10 @@ make programs   # 6502/programs/*.bin
 make flashrom   # burn the EEPROM (minipro)
 make emu        # run the emulator
 make docs       # build the book: docs/site/index.html
+make venv       # Python environment for 6502/tools (waz.py, img2sprite.py, img2tiles.py)
 ```
 
 The firmware builds with CMake: see [`graphics-card/README.md`](graphics-card/README.md).
 Start reading the book at [`docs/index.md`](docs/index.md).
+On GitHub, `.github/workflows/pages.yml` publishes it with GitHub Pages
+(Settings > Pages > Source: GitHub Actions).

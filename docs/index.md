@@ -1,46 +1,48 @@
 # The 6502 Computer
 
-A manual for a home-built **W65C02** computer: Michael Billington's
-[6502 computer](https://github.com/mike42/6502-computer) board with a PS/2
-keyboard, a serial port, a Wozmon-style monitor and EhBASIC in ROM, and a
-Raspberry Pi Pico on the bus driving a VGA screen, which is growing into a
-**graphics card** with tile layers, sprites, a 4096-colour palette and a
-copper.
+Programmer's reference and user's manual for a W65C02 computer built on
+Michael Billington's [6502 computer](https://github.com/mike42/6502-computer)
+board, and for its Raspberry Pi Pico 2 graphics card.
 
-## The two parts
+## Contents
 
-| Part | For |
+| Part | Covers |
 | --- | --- |
-| [**The computer**](computer/README.md) | how the machine is built and wired, the memory map, the ROMs, the I/O chips, writing and loading programs, the emulator |
-| [**The graphics card**](graphics-card/README.md) | programming the Pico 2 video chip: registers, palette, tiles, bitmaps, sprites, the copper, interrupts, recipes |
+| [**I. The computer**](computer/README.md) | Specifications, memory map, CPU and interrupts, the monitor, BASIC, the VIA, the serial port, keyboard, sound and SD card, the expansion connector, programming in assembly |
+| [**II. The graphics card**](graphics-card/README.md) | Registers and video memory, display modes, palette, tiles, bitmaps, sprites, the copper, interrupts and timing, the text console, recipes |
+| [**Appendices**](appendix/README.md) | Register summaries, character codes, connectors, graphics card hardware, building and flashing, the emulator, troubleshooting, known issues, the instruction set, datasheets |
 
-## Where to start
+## Quick reference
 
-| If you want to… | Read |
+| To | Go to |
 | --- | --- |
-| understand the machine | [Overview](computer/01-overview.md), then [Memory map](computer/02-memory-map.md) |
-| type something in and see it run | [The monitor](computer/05-monitor.md) or [BASIC](computer/06-basic.md) |
-| write your first program | [Writing programs](computer/12-writing-programs.md) |
-| draw on the screen | [Graphics card quick start](graphics-card/00-quick-start.md) |
-| try it all without the hardware | [The emulator](computer/13-emulator.md) |
-| look something up | [Computer reference](computer/15-reference.md), [graphics reference card](graphics-card/13-reference.md) |
-| know what's broken or unfinished | [Known issues](computer/14-known-issues.md), [graphics card limits](graphics-card/14-limits-and-troubleshooting.md) |
+| Switch on and type something | [Getting started](computer/02-getting-started.md) |
+| Look up an address | [Memory map](computer/03-memory-map.md), [Computer reference](appendix/a-computer-reference.md) |
+| Write and load a program | [Programming in assembly](computer/12-programming.md) |
+| Draw on the screen | [Graphics card overview](graphics-card/01-overview.md), [Recipes](graphics-card/11-recipes.md) |
+| Look up a graphics register | [Graphics card reference](appendix/b-graphics-reference.md) |
+| Turn an image into a sprite | [Converting images to sprites](appendix/f-building.md#converting-images-to-sprites) |
+| Turn an image into tiles and a map | [Converting images to tiles](appendix/f-building.md#converting-images-to-tiles) |
+| Run without the hardware | [The emulator](appendix/g-emulator.md) |
+| Find a file in the repository | [Repository](appendix/f-building.md#repository) |
 
-## About this book
+## Conventions
 
-The pages are built from the Markdown files in `docs/` by
-`docs/tools/build-site.mjs`, which needs only node:
+| Notation | Meaning |
+| --- | --- |
+| `$C000` | Hexadecimal number |
+| `%00010000` | Binary number |
+| `$1F400` | 17-bit graphics card video address |
+| `R`, `W`, `R/W` | Register can be read, written, or both |
+| `/IRQ` | Active-low signal |
+| `CONFIG` bit 0 | Bit 0 is the least significant bit |
+| `VADDR`, `VPUT`, `COPPER` | Assembler macros from `video.inc`, not instructions ([Appendix L](appendix/l-macros.md)) |
 
-```bash
-make docs
-```
+Cycle counts are for the computer's 1.8432 MHz clock. Code examples are
+ca65 assembly for the 65C02.
 
-writes the site to `docs/site/`; open `docs/site/index.html` in a browser
-(it works straight from the disk). Edit the `.md` files, not the HTML; the
-chapter order is in `docs/book.json`.
+> **Note:** a boxed note marks a rule that is easy to break, or behaviour
+> that differs from what you might expect.
 
-Use the search box (or press `/`) to find anything, and ◐ for dark mode.
-
-> **Status (December 2026).** Part I describes the board as built, from the
-> schematic and the ROM sources. The graphics card in Part II works in the
-> emulator and its firmware builds, but hasn't run on hardware yet.
+Search with the box at the top of the page (or press `/`). ◐ switches
+between light and dark.

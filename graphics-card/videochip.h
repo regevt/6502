@@ -1,6 +1,6 @@
 /**
  * Video chip: tile layers, sprites, a 4096-colour palette and a copper list
- * on top of the JJ6502 console. See the 6502 project's docs/video-chip.md.
+ * on top of the JJ6502 console. See docs/graphics-card/ in this repository.
  *
  * Plain C with no Pico SDK calls, so the same file builds for the PC check
  * in host/. The platform code calls vc_line() at the start of every VGA line

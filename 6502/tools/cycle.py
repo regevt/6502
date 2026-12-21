@@ -8,7 +8,7 @@ frequency = 1.843 * 1000000
 cycles = frequency * delayMS / 1000
 
 print("Frequency: 1.843 MHz")
-print("Time: 0.043 ms")
+print("Time:", delayMS, "ms")
 print("Cycles: ", math.ceil(cycles))
 
 

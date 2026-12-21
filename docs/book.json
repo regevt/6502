@@ -6,10 +6,10 @@
       "title": "The computer",
       "intro": "computer/README.md",
       "chapters": [
-        "computer/01-overview.md",
-        "computer/02-memory-map.md",
-        "computer/03-cpu-clock-reset.md",
-        "computer/04-rom.md",
+        "computer/01-specifications.md",
+        "computer/02-getting-started.md",
+        "computer/03-memory-map.md",
+        "computer/04-cpu.md",
         "computer/05-monitor.md",
         "computer/06-basic.md",
         "computer/07-via.md",
@@ -17,19 +17,14 @@
         "computer/09-keyboard.md",
         "computer/10-sound-and-sd.md",
         "computer/11-expansion.md",
-        "computer/12-writing-programs.md",
-        "computer/13-emulator.md",
-        "computer/14-known-issues.md",
-        "computer/15-reference.md",
-        "computer/16-instruction-set.md"
+        "computer/12-programming.md"
       ]
     },
     {
       "title": "The graphics card",
       "intro": "graphics-card/README.md",
       "chapters": [
-        "graphics-card/00-quick-start.md",
-        "graphics-card/01-hardware.md",
+        "graphics-card/01-overview.md",
         "graphics-card/02-registers-and-memory.md",
         "graphics-card/03-modes-and-layers.md",
         "graphics-card/04-palette.md",
@@ -39,10 +34,25 @@
         "graphics-card/08-copper.md",
         "graphics-card/09-interrupts-and-timing.md",
         "graphics-card/10-console.md",
-        "graphics-card/11-recipes.md",
-        "graphics-card/12-emulator-and-tools.md",
-        "graphics-card/13-reference.md",
-        "graphics-card/14-limits-and-troubleshooting.md"
+        "graphics-card/11-recipes.md"
+      ]
+    },
+    {
+      "title": "Appendices",
+      "intro": "appendix/README.md",
+      "chapters": [
+        "appendix/a-computer-reference.md",
+        "appendix/b-graphics-reference.md",
+        "appendix/c-character-codes.md",
+        "appendix/d-connectors.md",
+        "appendix/e-graphics-card-hardware.md",
+        "appendix/f-building.md",
+        "appendix/g-emulator.md",
+        "appendix/h-troubleshooting.md",
+        "appendix/i-known-issues.md",
+        "appendix/j-instruction-set.md",
+        "appendix/k-datasheets.md",
+        "appendix/l-macros.md"
       ]
     }
   ]
