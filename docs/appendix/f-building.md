@@ -10,7 +10,8 @@
 | `6502/Makefile` | Builds `rom.bin` and the programs, flashes the EEPROM |
 | `6502/rom.bin` | EEPROM image: BASIC, then the monitor (built) |
 | `6502/boot/` | Monitor ROM: `boot.s`, `boot.cfg`, `Makefile` |
-| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `speaker.s`, `keyboard.s`; `font.s`, the 8×8 font for the graphics programs |
+| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `speaker.s`, `keyboard.s` (in the ROM); `SD.s` (in the hardware library); `font.s`, the 8×8 font for the graphics programs |
+| `6502/boot/utils/` | Utilities in the hardware library: `console.s` (printing text and numbers) |
 | `6502/boot/generated/` | The ROM's symbols for programs, `rom_defs.s` and `rom_defs.o` (built) |
 | `6502/basic/` | BASIC ROM: `basic.s` (EhBASIC), `min_mon.s` (this machine's I/O), `basic.cfg`, `Makefile` |
 | `6502/programs/` | Programs loaded at `$0400`, `program.cfg`, `Makefile` |
@@ -18,7 +19,7 @@
 | `6502/programs/video_test.s` | Graphics card demonstration |
 | `6502/programs/video_steps.s` | Graphics card test, one feature at a time ([Troubleshooting](h-troubleshooting.md#video_steps)) |
 | `6502/programs/irq_test.s` | Graphics card interrupt test ([Troubleshooting](h-troubleshooting.md#irq_test)) |
-| `6502/programs/sd_test` | SD card test ([Known issues](i-known-issues.md#programs)) |
+| `6502/programs/sd_test.s` | SD card test |
 | `6502/tools/` | Python tools ([Utilities](#utilities)), `requirements.txt`, and the venv `make venv` creates |
 | `6502/tools/img2sprite.py` | Image to sprite data ([Converting images to sprites](#converting-images-to-sprites)) |
 | `6502/tools/img2tiles.py` | Image to tiles and a tile map ([Converting images to tiles](#converting-images-to-tiles)) |
@@ -69,6 +70,7 @@ Run from the top of the repository:
 | `make clean.build` | Removes intermediate files, keeps the `.bin` files |
 | `make emu` | Builds the ROM and starts the emulator |
 | `make emu.deb` | Builds the emulator's installable package |
+| `make vscode-debug` | Installs the VS Code debugger extension ([Debugging in VS Code](g-emulator.md#debugging-in-vs-code)) |
 | `make docs` | Builds this manual into `docs/site/` |
 
 ## The ROM
@@ -111,7 +113,8 @@ make programs
 ```
 
 assembles every `.s` file in `6502/programs/` and links it with
-`program.cfg` and `rom_defs.o`. A program is assembled again when it, or a
+`program.cfg`, `rom_defs.o` and `hardware.lib`
+([The hardware library](../computer/12-programming.md#the-hardware-library)). A program is assembled again when it, or a
 file it includes (such as a converted image), changes. Loading:
 [Loading a program](../computer/05-monitor.md#loading-a-program-over-the-serial-port).
 

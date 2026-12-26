@@ -182,7 +182,9 @@ NOTHEX:
 TONEXTITEM:     JMP     NEXTITEM       ; Get next command item.
 
 RUN:
-                JMP     (XAML)         ; Run at current XAM index.
+                JSR     RUNPROG        ; Call the program at the XAM index: its RTS
+                JMP     GETLINE        ;  comes back here, to a new command line.
+RUNPROG:        JMP     (XAML)         ; (No JSR (addr) on the 65C02: JSR here, then JMP.)
 
 NOTSTOR:
                 BMI     XAMNEXT        ; B7 = 0 for XAM, 1 for BLOCK XAM.

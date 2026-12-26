@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>65C02 calculator</title>
+<meta name="claude:search" content="A 65C02 programmer calculator. Works on 8-bit or 16-bit values. Set the accumulator and a memory value in hex, decimal or by clicking bits, then press ROL, ROR, ASL, LSR, ADC, SBC, AND, ORA, EOR, TRB, TSB and other instructions to see the result and flags. Blue-violet home-computer look. Also: 6502 calculator, hex and binary bitwise calculator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Martian+Mono:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#3a319c;--deep:#2a2278;--key:#cfcaff;--ink:#fff;--soft:#d5d1ff;--dark:#191450;--hot:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:20px 16px 40px}
+h1{font-size:32px;line-height:1.05;margin:0 0 16px;font-weight:800}h2{font-size:15px;margin:18px 0 6px;font-weight:600;color:var(--soft)}
+button,input{font:700 16px "Martian Mono",monospace;border:0;border-radius:6px;min-height:44px}
+button{background:var(--key);color:var(--dark);cursor:pointer;padding:0 6px}
+[hidden]{display:none!important}button:hover{background:#fff}button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<div class="hd"><h1>65C02 calculator</h1><div class="sz" role="group" aria-label="Value size"><button id="w8">8-bit</button><button id="w16">16-bit</button></div></div>
+<style>
+.hd{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:16px}.hd h1{margin:0}.sz{display:flex;gap:5px}.sz button{background:var(--deep);color:#fff;padding:0 14px}.sz .on{background:var(--hot);color:var(--dark)}
+.reg{background:var(--deep);border-radius:10px;padding:14px;margin-bottom:10px}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.top b{flex:1 1 170px;font-size:18px}.top label{display:flex;align-items:center;gap:6px;color:var(--soft)}
+input{background:var(--dark);color:#fff;width:92px;text-align:center;font-size:20px;text-transform:uppercase}
+.sg{color:var(--soft);width:112px}
+.bits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.bits button{background:#4b41b8;color:#fff;font-size:20px;height:58px;padding:0;line-height:1.2}
+.bits button small{display:block;font:400 13px Archivo,sans-serif}
+.bits .on{background:var(--hot);color:var(--dark)}
+.flags{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.flags button{background:var(--deep);color:#fff;height:58px;line-height:1.2}.flags small{display:block;font:400 13px Archivo,sans-serif}
+.flags .on{background:var(--hot);color:var(--dark)}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.keys button{height:48px}
+#said{min-height:48px;margin:10px 0 0}
+</style>
+<div class="reg"><div class="top"><b>A, accumulator</b><label>$ <input id="ah" maxlength="4" aria-label="A in hex" autocomplete="off"></label><label>dec <input id="ad" maxlength="5" inputmode="numeric" aria-label="A in decimal" autocomplete="off"></label><span class="sg" id="as"></span></div><div class="bits" id="ab"></div></div>
+<div class="reg"><div class="top"><b>M, the other value</b><label>$ <input id="mh" maxlength="4" aria-label="M in hex" autocomplete="off"></label><label>dec <input id="md" maxlength="5" inputmode="numeric" aria-label="M in decimal" autocomplete="off"></label><span class="sg" id="ms"></span></div><div class="bits" id="mb"></div></div>
+<div class="flags" id="fl"></div>
+<p id="said" aria-live="polite">Click any bit or flag to flip it, then press an instruction.</p>
+<div id="ops"></div>
+<style>#log{font:400 14px/1.8 "Martian Mono",monospace;margin:0;padding:0;list-style:none}.row{display:flex;gap:6px;margin-top:18px}.row button{padding:0 18px}</style>
+<div class="row"><button id="undo">Undo</button><button id="reset">Reset</button></div>
+<h2>History</h2><ul id="log"></ul>
+</main>
+<script>{
+/*CORE*/
+const hx=(v,w=8)=>'$'+v.toString(16).toUpperCase().padStart(w/4,'0');
+function run(op,s){
+ let {a,m,n,v,d,z,c,w=8}=s;const T=w-1,K=2**w-1,nz=r=>{n=r>>T&1;z=+(r===0)};
+ // 16-bit add and subtract work as two 8-bit steps chained through carry, as in real 65C02 code
+ if(w===16&&(op==='ADC'||op==='SBC')){
+  const lo=run(op,{a:a&255,m:m&255,n,v,d,z,c,w:8}),hi=run(op,{a:a>>8,m:m>>8,n,v,d,z,c:lo.c,w:8});
+  a=hi.a<<8|lo.a;nz(a);return{a,m,n,v:hi.v,d,z,c:hi.c,w}}
+ const F={
+ ROL(){const r=a<<1&K|c;c=a>>T;a=r;nz(a)},ROR(){const r=a>>1|c<<T;c=a&1;a=r;nz(a)},
+ ASL(){c=a>>T;a=a<<1&K;nz(a)},LSR(){c=a&1;a>>=1;nz(a)},
+ AND(){a&=m;nz(a)},ORA(){a|=m;nz(a)},EOR(){a^=m;nz(a)},
+ INC(){a=a+1&K;nz(a)},DEC(){a=a-1&K;nz(a)},
+ ADC(){if(d){let l=(a&15)+(m&15)+c;if(l>9)l=(l+6&15)+16;let r=(a&240)+(m&240)+l;v=+((~(a^m)&(a^r)&128)!==0);if(r>=160)r+=96;c=+(r>255);a=r&255}
+  else{const r=a+m+c;v=+((~(a^m)&(a^r)&128)!==0);c=+(r>255);a=r&255}nz(a)},
+ SBC(){const b=1-c,r=a-m-b;let q=r;v=+(((a^m)&(a^r)&128)!==0);if(d){if(r<0)q-=96;if((a&15)-(m&15)-b<0)q-=6}c=+(r>=0);a=q&255;nz(a)},
+ CMP(){c=+(a>=m);nz(a-m&K)},BIT(){n=m>>T;v=m>>T-1&1;z=+((a&m)===0)},
+ TSB(){z=+((a&m)===0);m|=a},TRB(){z=+((a&m)===0);m&=~a&K},
+ LDA(){a=m;nz(a)},STA(){m=a},STZ(){m=0},
+ CLC(){c=0},SEC(){c=1},CLD(){d=0},SED(){d=1},CLV(){v=0}};
+ F[op]();return{a,m,n,v,d,z,c,w}}
+/*END*/
+const G=[['Rotate and shift A',{ROL:'Rotate A left through carry',ROR:'Rotate A right through carry',ASL:'Shift A left, 0 comes in',LSR:'Shift A right, 0 comes in'}],
+['Logic with M',{AND:'A = A and M',ORA:'A = A or M',EOR:'A = A xor M',BIT:'Test A and M, only flags change',TSB:'Set the bits of A in M',TRB:'Clear the bits of A in M'}],
+['Arithmetic',{ADC:'A = A + M + carry',SBC:'A = A − M − (1 − carry)',CMP:'Compare A with M, only flags change',INC:'A = A + 1',DEC:'A = A − 1'}],
+['Copy and flags',{LDA:'Copy M into A',STA:'Copy A into M',STZ:'M = 0',CLC:'Carry = 0',SEC:'Carry = 1',CLD:'Decimal mode off',SED:'Decimal mode on',CLV:'Overflow = 0'}]];
+const FL={n:'Negative',v:'Overflow',d:'Decimal',z:'Zero',c:'Carry'},$=i=>document.getElementById(i);
+const init=()=>({s:{a:0x81,m:0x0F,n:1,v:0,d:0,z:0,c:0,w:8},log:[],past:[]});
+let S=init();
+const IMP=['BIT','TSB','TRB','STZ','STA','LDA','AND','ORA','EOR','ADC','SBC','CMP'],ACC=['ROL','ROR','ASL','LSR','INC','DEC'];
+const label=o=>ACC.includes(o)?o+' A':o;
+$('ops').innerHTML=G.map(([t,k])=>`<h2>${t}</h2><div class="keys">`+Object.keys(k).map(o=>`<button data-op="${o}" title="${k[o]}">${o}</button>`).join('')+'</div>').join('');
+for(const r of 'am')$(r+'b').innerHTML=[...Array(16)].map((_,i)=>15-i).map(b=>`<button data-r="${r}" data-b="${b}"><small>${b}</small><span></span></button>`).join('');
+$('fl').innerHTML=Object.keys(FL).map(f=>`<button data-f="${f}">${f.toUpperCase()} <span></span><small>${FL[f]}</small></button>`).join('');
+function save(){try{localStorage.setItem('calc65',JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot?.(()=>S)}
+function draw(){const s=S.s,w=s.w||=8,act=document.activeElement;
+ for(const r of 'am'){const x=s[r];$(r+'h').maxLength=w/4;$(r+'d').maxLength=w>8?5:3;
+  if(act!==$(r+'h'))$(r+'h').value=hx(x,w).slice(1);if(act!==$(r+'d'))$(r+'d').value=x;
+  $(r+'s').textContent='signed '+(x>>w-1?x-2**w:x)}
+ document.querySelectorAll('[data-b]').forEach(e=>{e.hidden=+e.dataset.b>=w;const on=s[e.dataset.r]>>e.dataset.b&1;e.className=on?'on':'';e.lastChild.textContent=on;e.setAttribute('aria-pressed',!!on);e.setAttribute('aria-label',e.dataset.r.toUpperCase()+' bit '+e.dataset.b)});
+ document.querySelectorAll('[data-f]').forEach(e=>{const on=s[e.dataset.f];e.className=on?'on':'';e.querySelector('span').textContent=on;e.setAttribute('aria-pressed',!!on)});
+ for(const q of [8,16]){$('w'+q).className=q===w?'on':'';$('w'+q).setAttribute('aria-pressed',q===w)}
+ $('log').innerHTML=S.log.map(l=>`<li>${l}</li>`).join('')||'<li>Nothing yet</li>';save()}
+const push=()=>{S.past.push({s:{...S.s},log:S.log.slice()});if(S.past.length>100)S.past.shift()};
+function undo(){const p=S.past.pop();if(p){S.s=p.s;S.log=p.log;$('said').textContent='Undone.';draw()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset;
+ if(t.op){push();const o=S.s,w=run(t.op,o);S.s=w;const mem=['TSB','TRB','STA','STZ'].includes(t.op),k=mem?'m':'a';
+  const args=['ROL','ROR','ASL','LSR','INC','DEC','STA','STZ','CLC','SEC','CLD','SED','CLV'].includes(t.op)?'':` M=${hx(o.m,o.w)}`;
+  const line=`${label(t.op)}${args}: ${k.toUpperCase()} ${hx(o[k],o.w)} → ${hx(w[k],o.w)}, C ${o.c} → ${w.c}`;
+  S.log=[line,...S.log].slice(0,12);$('said').textContent=G.find(g=>g[1][t.op])[1][t.op]+'. '+line}
+ else if(t.b){push();S.s[t.r]^=1<<t.b}else if(t.f){push();S.s[t.f]^=1}
+ else if(b.id==='w8'||b.id==='w16'){const w=+b.id.slice(1);if(w===S.s.w)return;const cut=w===8&&(S.s.a>255||S.s.m>255);push();S.s.w=w;if(w===8){S.s.a&=255;S.s.m&=255}const x=S.s;x.n=x.a>>w-1&1;x.z=+(x.a===0);$('said').textContent=w===8?(cut?'8-bit. Only the low bytes were kept; Undo brings the high bytes back.':'8-bit.'):'16-bit. Carry sits above bit 15.'}
+ else if(b.id==='undo')return undo();else if(b.id==='reset'){push();const w=S.s.w;S.s=init().s;S.s.w=w;S.s.n=+(w===8);S.log=[]}
+ draw()});
+for(const r of 'am')for(const [k,rad,bad] of [['h',16,/[^0-9a-f]/gi],['d',10,/\D/g]]){const e=$(r+k);let fresh=0;
+ e.onfocus=()=>{fresh=1;e.select()};e.onblur=()=>setTimeout(draw);
+ e.onkeydown=x=>{if(x.key==='Enter')e.blur()};
+ e.oninput=()=>{e.value=e.value.replace(bad,'');if(fresh){push();fresh=0}S.s[r]=Math.min(2**S.s.w-1,parseInt(e.value||'0',rad));draw()}}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();undo()}});
+const start=x=>{if(x?.s)S=x;else try{const o=JSON.parse(localStorage.getItem('calc65'));if(o?.s)S=o}catch(e){}draw()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>

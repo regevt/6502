@@ -53,8 +53,9 @@ Example: store a program that prints `A` forever, show it, run it:
 0400 R
 ```
 
-> **Note:** `R` jumps (`JMP`) to the address. A program started with `R` is
-> not a subroutine: end it as in [Returning to the monitor](#returning-to-the-monitor).
+> **Note:** `R` calls the address as a subroutine (`JSR`). A program that
+> ends with `RTS` comes back to the prompt
+> ([Returning to the monitor](#returning-to-the-monitor)).
 
 ## Loading a program over the serial port
 
@@ -87,8 +88,9 @@ Send `waz.txt` from the terminal while the monitor waits for a line.
 
 | Code | Effect |
 | --- | --- |
+| `rts` | Back to the prompt. The stack must be as it was at the start: every `PHA` pulled, no `JSR` left open |
+| `jmp GETLINE` | Back to the prompt, from anywhere (the stack is left as it is) |
 | `jmp ($FFFC)` | Restart the monitor: full reset sequence, beep |
-| `jmp GETLINE` | Back to the prompt, no reset |
 
 `GETLINE`'s address changes when the ROM changes; import it from
 `rom_defs` ([Calling the ROM](12-programming.md#calling-the-rom)). Pressing

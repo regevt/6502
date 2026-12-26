@@ -7,6 +7,9 @@
 #
 # These targets pass the work on to the right folder.
 
+# Quiet: no command echo or directory lines. Tool errors and warnings still show.
+MAKEFLAGS += --silent --no-print-directory
+
 all: rom.bin
 
 rom.bin programs build clean clean.build flashrom run.python venv:
@@ -20,8 +23,16 @@ emu: rom.bin
 emu.deb:
 	cd emulator && ([ -d node_modules ] || npm install) && npm run dist
 
+# Install the VS Code debugger extension (emulator/vscode-extension) by linking it
+# into ~/.vscode/extensions; then run "Developer: Reload Window" in VS Code.
+VSCODE_EXT = $(HOME)/.vscode/extensions/local.mike42-6502-debug-0.1.0
+vscode-debug:
+	mkdir -p $(HOME)/.vscode/extensions
+	ln -sfn $(CURDIR)/emulator/vscode-extension $(VSCODE_EXT)
+	echo "Linked $(VSCODE_EXT). Reload VS Code's window to load it."
+
 # Build the book (docs/*.md) into a static site: docs/site/index.html
 docs:
 	node docs/tools/build-site.mjs
 
-.PHONY: all rom.bin programs build clean clean.build flashrom run.python venv emu emu.deb docs
+.PHONY: all rom.bin programs build clean clean.build flashrom run.python venv emu emu.deb vscode-debug docs

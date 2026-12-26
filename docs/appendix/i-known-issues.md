@@ -18,12 +18,6 @@
 | One-key keyboard buffer | `IRQ_CODE`, `ACIAin` in `min_mon.s` | A key typed before the last one was read replaces it | A ring buffer, as in the monitor |
 | Interrupt code does not check the source | `IRQ_CODE` in `min_mon.s` | Any other source is taken as a key | Test VIA IFR first |
 
-## Programs
-
-| Issue | Where | Effect | Fix |
-| --- | --- | --- | --- |
-| `sd_test` needs another ROM | `6502/programs/sd_test` | Imports routines from the mike42 shell ROM; does not link against the monitor. The emulator's test supplies stand-ins | Port its imports to the monitor's routines |
-
 ## Graphics card
 
 | Issue | Effect |

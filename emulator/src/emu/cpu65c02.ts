@@ -21,6 +21,8 @@ export class CPU65C02 {
   waiting = false;
   /** Set by STP until reset. */
   stopped = false;
+  /** Interrupts (IRQ, NMI, BRK) entered and not yet left by RTI: lets the debugger tell a handler from the code it interrupted. */
+  interruptDepth = 0;
 
   private readonly ops: Op[];
   private readonly cyc: number[];
@@ -53,6 +55,7 @@ export class CPU65C02 {
   reset(): void {
     this.sp = 0xfd; this.i = 1; this.d = 0;
     this.waiting = false; this.stopped = false; this.nmiPending = false;
+    this.interruptDepth = 0;
     this.pc = this.rd16(0xfffc);
     this.cycles += 7;
   }
@@ -63,6 +66,7 @@ export class CPU65C02 {
     this.i = 1; this.d = 0;
     this.pc = this.rd16(vector);
     this.cycles += 7;
+    this.interruptDepth++;
   }
 
   /** Executes one instruction, or services a pending interrupt. Returns cycles used. */
@@ -272,7 +276,10 @@ export class CPU65C02 {
       this.push(r >> 8); this.push(r & 0xff); this.pc = t;
     });
     def(0x60, 6, () => { const lo = this.pull(); const hi = this.pull(); this.pc = (((hi << 8) | lo) + 1) & 0xffff; });
-    def(0x40, 6, () => { this.setP(this.pull()); const lo = this.pull(); const hi = this.pull(); this.pc = (hi << 8) | lo; });
+    def(0x40, 6, () => {
+      this.setP(this.pull()); const lo = this.pull(); const hi = this.pull(); this.pc = (hi << 8) | lo;
+      if (this.interruptDepth > 0) this.interruptDepth--;
+    });
     def(0x00, 0, () => { this.pc = (this.pc + 1) & 0xffff; this.interrupt(0xfffe, true); });
 
     def(0xea, 2, () => {});

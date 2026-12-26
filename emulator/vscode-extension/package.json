@@ -1,0 +1,80 @@
+{
+  "name": "mike42-6502-debug",
+  "displayName": "6502 Emulator Debugger",
+  "description": "Debug ca65 programs in the 6502 emulator: breakpoints, stepping by source line, registers, memory and disassembly.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Debuggers"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished", "onDebugResolve:6502emu", "onDebugDynamicConfigurations:6502emu", "onCommand:6502emu.program"],
+  "contributes": {
+    "views": {
+      "debug": [
+        { "type": "webview", "id": "6502emu.memory", "name": "Memory", "when": "debugType == '6502emu'" }
+      ]
+    },
+    "breakpoints": [
+      { "language": "ca65" },
+      { "language": "rpw65" },
+      { "language": "asm" }
+    ],
+    "debuggers": [
+      {
+        "type": "6502emu",
+        "label": "6502 Emulator",
+        "languages": ["ca65", "rpw65", "asm"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": { "type": "string", "description": "The binary to load (its .dbg file next to it gives the symbols and source lines). ${command:6502emu.program} is the .bin of the .s file edited last." },
+              "address": { "type": "string", "default": "$0400", "description": "Where to load it, and where it starts." },
+              "stopOnEntry": { "type": "boolean", "default": false, "description": "Pause at the program's first instruction." },
+              "start": { "type": "boolean", "default": true, "description": "Start the program (as the monitor's \"400R\"). False: only load it; run it from the monitor yourself." },
+              "port": { "type": "number", "default": 6502, "description": "The emulator's debug port." },
+              "host": { "type": "string", "default": "127.0.0.1" },
+              "emulator": { "type": "string", "description": "Shell command that starts the emulator when it isn't running (run in the workspace folder)." }
+            }
+          },
+          "attach": {
+            "properties": {
+              "port": { "type": "number", "default": 6502, "description": "The emulator's debug port." },
+              "host": { "type": "string", "default": "127.0.0.1" },
+              "emulator": { "type": "string", "description": "Shell command that starts the emulator when it isn't running (run in the workspace folder)." }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "6502emu",
+            "request": "launch",
+            "name": "Debug in the emulator",
+            "program": "${command:6502emu.program}",
+            "stopOnEntry": false
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "6502 Emulator: Launch",
+            "description": "Load a program into the emulator and debug it",
+            "body": {
+              "type": "6502emu",
+              "request": "launch",
+              "name": "Debug in the emulator",
+              "program": "^\"\\${command:6502emu.program}\"",
+              "stopOnEntry": false
+            }
+          },
+          {
+            "label": "6502 Emulator: Attach",
+            "description": "Debug whatever the emulator is running now",
+            "body": { "type": "6502emu", "request": "attach", "name": "Attach to the emulator" }
+          }
+        ]
+      }
+    ]
+  }
+}

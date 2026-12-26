@@ -1,0 +1,24 @@
+{
+  // Debugging in the emulator (needs the extension: make vscode-debug).
+  // F5 debugs the .s file you edited last (wherever the focus is): it is built, loaded into the
+  // emulator at $0400 and started, as the monitor's "400R" would.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug asm program (this file)",
+      "type": "6502emu",
+      "request": "launch",
+      "program": "${command:6502emu.program}",
+      "address": "$0400",
+      "stopOnEntry": true,
+      "preLaunchTask": "build program",
+      "emulator": "export NVM_DIR=\"$HOME/.nvm\" && . \"$NVM_DIR/nvm.sh\" && make emu"
+    },
+    {
+      // Debug whatever the emulator runs now (the ROM, or a program you started yourself).
+      "name": "Attach to the emulator",
+      "type": "6502emu",
+      "request": "attach"
+    }
+  ]
+}

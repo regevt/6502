@@ -19,7 +19,7 @@ start:  ldx #0
         jsr ECHO                ; monitor routine: serial port and screen
         inx
         bra @next
-@done:  jmp ($FFFC)             ; restart the monitor
+@done:  rts                     ; back to the monitor prompt
 
 message: .byte $0D, "HELLO FROM $0400", $0D, 0
 ```
@@ -31,7 +31,8 @@ make programs
 ```
 
 `6502/programs/Makefile` assembles every `.s` file in the folder and links
-each with `program.cfg` and the ROM symbols (`6502/boot/generated/rom_defs.o`)
+each with `program.cfg`, the ROM symbols (`6502/boot/generated/rom_defs.o`)
+and the hardware library ([The hardware library](#the-hardware-library))
 into a `.bin`. By hand, in `6502/`:
 
 ```bash
@@ -57,9 +58,8 @@ or the emulator's **Load binary…**.
 | `BSS` | After the program | No | Not cleared |
 | `VECTORS` | `$FFFA` | No | Unused by programs |
 
-> **Note:** put the entry point, or a `jmp` to it, first in `CODE`.
-
-ld65 warns that `VECTORS` is missing. The warning is harmless.
+> **Note:** put the entry point, or a `jmp` to it, first in `CODE`. A
+> file `.include`d before it puts its own code first.
 
 ## Calling the ROM
 
@@ -86,17 +86,144 @@ Building the monitor writes `6502/boot/generated/rom_defs.s`, with an
 > BASIC ROM selected, and they move when `boot.s` changes: rebuild programs
 > after rebuilding the ROM.
 
+
+## The hardware library
+
+Drivers for hardware the ROM does not handle are assembled on their own
+into `6502/programs/hardware.lib`. A program `.import`s what it uses, and
+ld65 takes a module from the library only when a program imports one of its
+names; other programs do not grow.
+
+| Module | Source | What it does |
+| --- | --- | --- |
+| SD card | `6502/boot/hardware/SD.s` | Reads the files and folders of a FAT16 card; reads and writes single blocks |
+| Console | `6502/boot/utils/console.s` | Prints strings, and numbers in decimal and hex |
+
+### Printing a file from the SD card
+
+```asm
+.import sd_init, fat_mount, dir_open_root, fat_find, file_open, file_read
+.import print_io_text
+
+  jsr sd_init           ; wake the card
+  bcs failed
+  jsr fat_mount         ; find the files on it
+  bcs failed
+  jsr dir_open_root     ; look in the top folder
+  lda #<name
+  ldx #>name
+  jsr fat_find          ; find the file
+  bcs failed
+  jsr file_open
+  bcs failed
+next:
+  jsr file_read         ; the next 512 bytes of the file
+  bcs done              ; no more
+  jsr print_io_text     ; print them
+  bra next
+done:
+failed:
+  rts
+
+name: .asciiz "waz.txt"
+```
+
+Every routine answers with the carry flag:
+
+| Carry | Meaning |
+| --- | --- |
+| Clear | It worked |
+| Set | It didn't. A says why: 0 = no more (end of the folder or file), 1 = no card, 2 = read failed, 3 = write failed, 4 = not FAT16, 5 = name not found, 6 = a folder, not a file, 7 = broken FAT |
+
+Names can be long names or 8.3 names (`README.MD`). Capitals and small
+letters count the same.
+
+### SD card routines
+
+| Routine | Does |
+| --- | --- |
+| `sd_init` | Wakes the card |
+| `fat_mount` | Finds the files on the card: call once, after `sd_init` |
+| `dir_open_root` | Opens the top folder |
+| `dir_next` | The next file or folder in the open folder: its name is in `fat_name`, its size in `file_size` (4 bytes), its attributes in `file_attr` ($10 = folder) |
+| `fat_find` | Finds a name in the open folder: A/X = the name |
+| `dir_open_entry` | Opens the folder `dir_next` or `fat_find` found (`..` goes back up) |
+| `file_open` | Opens the file `dir_next` or `fat_find` found |
+| `file_read` | Reads the file's next block into `io_buffer`; `file_bytes` = how many of its 512 bytes belong to the file |
+| `sd_read_single_block`, `sd_write_single_block` | Read or write block `io_block_id` (4 bytes, low byte first) to or from `io_buffer` |
+| `print_io_text` | Prints what `file_read` read, as text |
+| `print_io_buffer` | Prints `io_buffer` as a hex dump |
+
+The comments at the top of `SD.s` list everything it exports and how a
+FAT16 card is laid out. `6502/programs/sd_test.s` tries every routine:
+load it and run it to check a card.
+
+### Console routines
+
+```asm
+.import print_inline, print_dec32, shell_newline
+
+  jsr print_inline
+  .byte "Size: ", 0
+  lda #<size
+  ldx #>size
+  jsr print_dec32       ; the 4-byte number at size, in decimal
+  jsr shell_newline
+```
+
+| Routine | Does |
+| --- | --- |
+| `print_inline` | Prints the string written after the `JSR` |
+| `print_str` | Prints the string at A/X |
+| `print_string` | Prints the string at `string_ptr` (zero page) |
+| `print_dec32` | Prints the 4-byte number at A/X in decimal |
+| `print_text` | Prints `text_len` bytes at A/X as text |
+| `print_hex_dump` | Prints Y lines of 16 bytes at A/X as a hex dump |
+| `hex_print_byte` | Prints A as two hex digits |
+| `print_space` | Prints a space |
+| `shell_newline` | Starts a new line |
+| `get_char` | Waits for a key from the keyboard or the serial port: it comes back in A (Enter is $0D) |
+| `check_char` | Checks for a key without waiting: carry set = a key, in A; carry clear = no key |
+
+Strings end with a 0 byte (`.asciiz`, or `.byte "text", 0`).
+
+### Reading keys
+
+```asm
+.import check_char, OUTCH
+
+loop:
+  jsr check_char
+  bcc nothing           ; no key: carry on with other work
+  jsr OUTCH             ; a key: show it
+nothing:
+  bra loop
+```
+
+`get_char` waits until a key is pressed. Neither routine shows the key:
+print it with `OUTCH` if you want it on the screen.
+
+To add a module, add its source to `LIB_SOURCES` in
+`6502/programs/Makefile` and `.export` its routines.
+
 ## Memory rules
 
 | Use | Range | Notes |
 | --- | --- | --- |
-| Program and data | `$0400–$7FFF` | 31 KB |
-| Zero page | `$30–$FF` | `$00–$2F` belong to the monitor |
+| Program and data | `$0400–$7FFF` | 31 KB. Your variables (`BSS`) follow the program |
+| Zero page | `$00–$23`, `$30–$FF` | `ZEROPAGE` variables start at `$00`. The monitor's `$02` and `$24–$2C` are free while your program runs, but the monitor changes them back at the prompt |
+| Zero page, never | `$2D–$2F` | Keyboard pointers: the keyboard interrupt changes them |
 | Stack | `$0100–$01FF` | Shared with the monitor |
-| Pages 2 and 3 | — | Monitor input line, `irq_vector`, keyboard buffer |
+| Spare | `$0280–$02FD` | 126 bytes nothing else uses |
+| Monitor input line | `$0200–$027F` | Free while your program runs; the monitor uses it at the prompt |
+| Page 2, never | `$02FE–$02FF` | `irq_vector` |
+| Page 3, never | `$0300–$03FF` | Keyboard buffer: the keyboard interrupt writes it |
 
-A program started with `R` is entered by `JMP`. End it with `jmp ($FFFC)`
-or `jmp GETLINE`, not `RTS`.
+RAM starts random: give every variable its first value yourself.
+
+`R` calls a program with `JSR`: `RTS` at the end returns to the monitor
+prompt, if the stack is back as it was at the start. Otherwise end with
+`jmp GETLINE` ([Returning to the monitor](05-monitor.md#returning-to-the-monitor)).
 
 ## Interrupts
 
@@ -112,7 +239,8 @@ keyboard buffer. A program that enables another interrupt source either:
 
 | Where | How |
 | --- | --- |
-| Emulator | Breakpoints, single step and memory view in the **Debugger** tab. Get addresses from a map file: `ld65 -m map.txt …` |
+| VS Code | Breakpoints in the `.s` file, step by source line, registers, watch, memory: F5 builds the program and runs it in the emulator ([Debugging in VS Code](../appendix/g-emulator.md#debugging-in-vs-code)) |
+| Emulator | Breakpoints, single step and memory view in the **Debugger** tab, with the program's labels and source lines ([Debugging with symbols](../appendix/g-emulator.md#debugging-with-symbols)) |
 | Board | Print values with `PRBYTE`; examine memory with the monitor after a reset (RAM is kept) |
 
 The beep at reset shows that the monitor started.

@@ -23,6 +23,11 @@ export interface RegionConfig {
   banks?: Record<string, Num>;
   /** Bank selected at power-on (default: the first one in `banks`). */
   bank?: string;
+  /**
+   * For rom: ld65 debug file(s) with the ROM's symbols, for the debugger. A path,
+   * or bank name -> path ({"high": "../6502/boot/boot.dbg"}). Relative to the config.
+   */
+  symbols?: string | Record<string, string>;
   /** Value read from a null or pico region (default $FF). */
   fill?: Num;
   /** For ram: power-up contents, "random" (like real SRAM, the default) or a byte value. */
@@ -155,6 +160,11 @@ export function num(v: Num | undefined, fallback = 0): number {
 export const hex4 = (v: number) => v.toString(16).toUpperCase().padStart(4, '0');
 export const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 
+const CONTROL_NAMES: Record<number, string> = { 0x00: 'NUL', 0x08: 'BS', 0x09: 'TAB', 0x0a: 'LF', 0x0d: 'CR', 0x1b: 'ESC' };
+/** A byte as ASCII: 'A' in quotes, the name of a common control code, or '' for anything else. */
+export const asciiName = (v: number): string =>
+  v >= 0x20 && v < 0x7f ? `'${String.fromCharCode(v)}'` : CONTROL_NAMES[v] ?? '';
+
 const VGA_DEFAULTS: Omit<VgaConfig, 'via'> = {
   dataPort: 'A', strobePort: 'B', strobeMask: 1, edge: 'falling',
   font: 0, bootScreen: true, cr2crlf: false, lf2crlf: false,
@@ -194,6 +204,8 @@ export function parseConfig(text: string): MachineConfig {
       if (r.type !== 'rom' || names.length === 0) throw new Error(`config: "banks" on ${r.name ?? r.type} must be a non-empty object on a rom region`);
       if (r.bank !== undefined && !names.includes(r.bank)) throw new Error(`config: bank "${r.bank}" is not one of ${names.join(', ')}`);
     }
+    if (r.symbols !== undefined && typeof r.symbols !== 'string' && (typeof r.symbols !== 'object' || !r.symbols))
+      throw new Error(`config: "symbols" on ${r.name ?? r.type} must be a path or an object of bank name -> path`);
   }
   return cfg;
 }

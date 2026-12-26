@@ -51,6 +51,10 @@ driven bit by bit in software.
 SD cards are 3.3 V devices: the socket needs a regulator and level
 shifters, as on most SD card modules for microcontrollers.
 
+To read files from a program, use the SD card library
+([Printing a file from the SD card](12-programming.md#printing-a-file-from-the-sd-card)).
+Format the card FAT16.
+
 ### SPI exchange
 
 SPI mode 0: CLK idles low; data changes while CLK is low and is sampled on
@@ -78,14 +82,3 @@ The commands are in the
 [SD Physical Layer Simplified Specification](https://www.sdcard.org/downloads/pls/).
 At about 100 cycles a bit, one 512-byte block takes about 0.4 million
 cycles (0.2 s).
-
-### Software
-
-| | |
-| --- | --- |
-| `6502/programs/sd_test` | Initialises the card and prints its first two blocks in hex. It imports routines from the mike42 shell ROM and does not link against the monitor ([Known issues](../appendix/i-known-issues.md)) |
-| File system | None |
-| BASIC `LOAD`, `SAVE` | Do nothing |
-
-The emulator has an SD card on the same pins
-([The emulator](../appendix/g-emulator.md#sd-card)).

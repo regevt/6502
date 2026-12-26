@@ -5,19 +5,108 @@
       "label": "build",
       "type": "shell",
       "command": "make build",
-      "problemMatcher": []
+      "problemMatcher": [
+        {
+          // ca65: /full/path/file.s(12): Error: message
+          "owner": "ca65",
+          "source": "ca65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^(.+?)\\((\\d+)\\): (Error|Warning): (.*)$",
+            "file": 1, "line": 2, "severity": 3, "message": 4
+          }
+        },
+        {
+          // ld65: ld65: Error: /full/path/program.cfg(21): message
+          "owner": "ld65",
+          "source": "ld65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^ld65: (Error|Warning): (.+?)\\((\\d+)\\): (.*)$",
+            "severity": 1, "file": 2, "line": 3, "message": 4
+          }
+        },
+        {
+          // ld65, a name imported but defined nowhere:
+          //   Unresolved external 'name' referenced in:
+          //     /full/path/program.s(12)
+          "owner": "ld65",
+          "source": "ld65",
+          "severity": "error",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": [
+            { "regexp": "^(Unresolved external '.+' referenced in):$", "message": 1 },
+            { "regexp": "^\\s+(.+?)\\((\\d+)\\)$", "file": 1, "line": 2, "loop": true }
+          ]
+        }
+      ]
     },
     {
       "label": "build and flash",
       "type": "shell",
       "command": "make flashrom",
-      "problemMatcher": []
+      "problemMatcher": [
+        {
+          // ca65: /full/path/file.s(12): Error: message
+          "owner": "ca65",
+          "source": "ca65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^(.+?)\\((\\d+)\\): (Error|Warning): (.*)$",
+            "file": 1, "line": 2, "severity": 3, "message": 4
+          }
+        },
+        {
+          // ld65: ld65: Error: /full/path/program.cfg(21): message
+          "owner": "ld65",
+          "source": "ld65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^ld65: (Error|Warning): (.+?)\\((\\d+)\\): (.*)$",
+            "severity": 1, "file": 2, "line": 3, "message": 4
+          }
+        }
+      ]
     },
     {
       "label": "build program",
       "type": "shell",
       "command": "make build",
-      "problemMatcher": []
+      "problemMatcher": [
+        {
+          // ca65: /full/path/file.s(12): Error: message
+          "owner": "ca65",
+          "source": "ca65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^(.+?)\\((\\d+)\\): (Error|Warning): (.*)$",
+            "file": 1, "line": 2, "severity": 3, "message": 4
+          }
+        },
+        {
+          // ld65: ld65: Error: /full/path/program.cfg(21): message
+          "owner": "ld65",
+          "source": "ld65",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^ld65: (Error|Warning): (.+?)\\((\\d+)\\): (.*)$",
+            "severity": 1, "file": 2, "line": 3, "message": 4
+          }
+        },
+        {
+          // ld65, a name imported but defined nowhere:
+          //   Unresolved external 'name' referenced in:
+          //     /full/path/program.s(12)
+          "owner": "ld65",
+          "source": "ld65",
+          "severity": "error",
+          "fileLocation": ["autoDetect", "${workspaceFolder}"],
+          "pattern": [
+            { "regexp": "^(Unresolved external '.+' referenced in):$", "message": 1 },
+            { "regexp": "^\\s+(.+?)\\((\\d+)\\)$", "file": 1, "line": 2, "loop": true }
+          ]
+        }
+      ]
     },
     {
       "label": "clean",
@@ -28,7 +117,8 @@
     {
       "label": "Start Emulator",
       "type": "shell",
-      "command": "export NVM_DIR=\"$HOME/.nvm\" && . \"$NVM_DIR/nvm.sh\" && cd ${cwd}/emulator && npm start",
+      // "command": "export NVM_DIR=\"$HOME/.nvm\" && . \"$NVM_DIR/nvm.sh\" && cd ${cwd}/emulator && npm start",
+      "command": "export NVM_DIR=\"$HOME/.nvm\" && . \"$NVM_DIR/nvm.sh\" && make emu",
       "problemMatcher": []
     }
   ]

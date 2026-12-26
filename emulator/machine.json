@@ -12,7 +12,8 @@
     { "type": "null", "name": "irqctl",  "start": "$8C00", "end": "$8FFF", "fill": "$00" },
 
     { "type": "rom",  "name": "rom",     "start": "$C000", "end": "$FFFF",
-      "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low" }
+      "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "high",
+      "symbols": { "high": "../6502/boot/boot.dbg" } }
   ],
 
   "vga": {

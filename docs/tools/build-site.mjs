@@ -21,7 +21,7 @@ const PROJECT = path.resolve(DOCS, '..');
 const PROJECTS = path.resolve(PROJECT, '..');          // sibling repositories, for links outside this one
 
 // A source file's name on the site: from the repository's root, so the
-// checkout's folder name (6502-repo here, 6502 on GitHub) does not matter.
+// checkout's folder name does not matter.
 const sourceName = (abs) =>
   abs.startsWith(PROJECT + path.sep) ? path.relative(PROJECT, abs) : path.relative(PROJECTS, abs);
 const OUT = path.join(DOCS, 'site');

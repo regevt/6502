@@ -49,9 +49,9 @@ with open(args.output, "w", newline="") as f:
     f.write(code)
 print(f"{args.output}: {len(data)} bytes at ${start:04X}, {len(lines)} lines (CR line ends)")
 
-try:
-    import pyperclip
-    pyperclip.copy(code)
-    print("copied to the clipboard")
-except Exception:
-    pass  # pyperclip is optional
+# try:
+#     import pyperclip
+#     pyperclip.copy(code)
+#     print("copied to the clipboard")
+# except Exception:
+#     pass  # pyperclip is optional

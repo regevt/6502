@@ -6,6 +6,8 @@ export interface TerminalOptions {
   rows: number;
   backspace: 'erase' | 'move';
   lfImpliesCr: boolean;
+  /** Lines kept after they scroll off the top (0 = none). */
+  scrollback?: number;
 }
 
 // Standard 8-colour ANSI palette, plus bright variants.
@@ -30,6 +32,8 @@ export class Terminal {
   private params = '';
   private savedX = 0;
   private savedY = 0;
+  /** Lines that scrolled off the top, oldest first (see TerminalOptions.scrollback). */
+  private history: string[] = [];
 
   constructor(private readonly opts: TerminalOptions) {
     this.cols = opts.cols;
@@ -43,6 +47,7 @@ export class Terminal {
     this.attrs.fill(DEFAULT_ATTR);
     this.cx = this.cy = 0;
     this.state = 'normal';
+    this.history = [];
     this.dirty = true;
   }
 
@@ -52,13 +57,19 @@ export class Terminal {
     for (let x = 0; x < this.cols; x++) s += String.fromCharCode(this.chars[y * this.cols + x]);
     return s.replace(/\s+$/, '');
   }
+  /** The screen, after the scrollback lines when there are any. */
   text(): string {
-    const lines: string[] = [];
+    const lines: string[] = [...this.history];
     for (let y = 0; y < this.rows; y++) lines.push(this.line(y));
     return lines.join('\n').replace(/\s+$/, '');
   }
 
   private scroll(): void {
+    const keep = this.opts.scrollback ?? 0;
+    if (keep > 0) {
+      this.history.push(this.line(0));
+      if (this.history.length > keep) this.history.splice(0, this.history.length - keep);
+    }
     this.chars.copyWithin(0, this.cols);
     this.attrs.copyWithin(0, this.cols);
     this.chars.fill(0x20, (this.rows - 1) * this.cols);

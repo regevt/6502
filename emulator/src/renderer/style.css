@@ -112,6 +112,18 @@ main { flex: 1; display: flex; min-height: 0; }
   font-family: var(--mono);
 }
 
+.splitter {
+  width: 6px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  margin-right: -3px;      /* straddle the panel's border */
+  position: relative;
+  z-index: 1;
+}
+.splitter:hover, .splitter.dragging { background: var(--accent); opacity: .6; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing canvas, body.resizing iframe { pointer-events: none; }
+
 .side {
   width: 520px;
   flex-shrink: 0;
@@ -158,6 +170,8 @@ main { flex: 1; display: flex; min-height: 0; }
 
 .regs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 14px; justify-content: start; font-size: 13px; }
 .regs .k { color: var(--muted); }
+.regs .byte { min-width: 7ch; white-space: pre; } /* room for "$0D ESC", so the columns stay put */
+.regs .chr { color: var(--ok); }
 .regs .flags span { padding: 0 2px; color: #555b68; }
 .regs .flags span.on { color: var(--ok); font-weight: 700; }
 .disasm, .hexdump, #devices {
@@ -210,3 +224,43 @@ dialog h3 { margin: 0 0 4px; font-size: 14px; }
 dialog form { display: flex; flex-direction: column; gap: 12px; }
 .field { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .row.end { justify-content: flex-end; }
+
+/* SD card file list */
+#tab-sdfiles .hint { word-break: normal; overflow-wrap: anywhere; }
+.sdf-path { margin: 8px 0 4px; color: var(--muted); }
+.sdf-path a { color: var(--accent); cursor: pointer; text-decoration: none; }
+.sdf-list { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 6px; min-height: 120px; }
+.sdf-list.drop { border-color: var(--accent); background: rgba(90, 140, 255, .08); }
+.sdf-list td.num { text-align: right; }
+.sdf-list td.act { text-align: right; white-space: nowrap; }
+.sdf-list td.act button { padding: 1px 8px; font-size: 11px; }
+.sdf-list tr.dir td.name { cursor: pointer; color: var(--accent); }
+
+/* Debugger symbols */
+.where { color: var(--muted); font-size: 12px; min-height: 1em; }
+.where b { color: var(--text); font-weight: 600; }
+.disasm .lbl { color: #e5b452; }
+.disasm .src { color: var(--muted); }
+
+/* Collapsible Debugger sections */
+.fold > h3 { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 7px; }
+.fold > h3::before {             /* a chevron: down when open, right when folded */
+  content: ''; width: 5px; height: 5px; flex: none;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(45deg); transition: transform .15s;
+}
+.fold.folded > h3::before { transform: rotate(-45deg); }
+.fold > h3:hover { color: var(--text); }
+.fold.folded > .fold-body { display: none; }
+
+/* Like VS Code's side bar: open sections share the height (the ones with a
+   listing grow, the small ones keep their size); folded ones sit at the bottom. */
+#tab-debug { overflow-y: auto; }
+.fold.folded { order: 1; flex: none; }
+.fold.first-folded { margin-top: auto; }
+.fold:not(.grow) { flex: none; }
+.fold.grow:not(.folded) { flex: 1 1 0; min-height: 110px; }
+.fold.grow:not(.folded) > .fold-body { flex: 1 1 0; min-height: 0; }
+.fold.grow > .fold-body > pre { flex: 1 1 0; min-height: 0; overflow: auto; }
+.fold, .fold-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.disasm, .hexdump, #devices { color-scheme: dark; }

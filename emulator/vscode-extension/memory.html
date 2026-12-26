@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-NONCE'; script-src 'nonce-NONCE'">
+<style nonce="NONCE">
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; color: var(--vscode-foreground); }
+  #bar { display: flex; gap: 4px; padding: 4px 8px; }
+  #addr {
+    flex: 1; min-width: 0; padding: 3px 6px;
+    font: var(--vscode-editor-font-size) var(--vscode-editor-font-family);
+    color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px;
+  }
+  button {
+    padding: 2px 8px; border: 0; border-radius: 2px; cursor: pointer;
+    color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+  }
+  button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  #dump {
+    flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 0 8px; white-space: pre; line-height: 1.45;
+    font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size);
+  }
+  .a { color: var(--vscode-descriptionForeground); }
+  .t { color: var(--vscode-debugTokenExpression-string); }
+  .b { cursor: text; }
+  .b:hover { background: var(--vscode-list-hoverBackground); }
+  .c { color: var(--vscode-debugTokenExpression-error, #f48771); font-weight: bold; }
+  .at { background: var(--vscode-editor-selectionBackground); }
+  .edit {
+    width: 2ch; padding: 0; border: 0; font: inherit;
+    color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  }
+  #note { padding: 0 8px 4px; color: var(--vscode-descriptionForeground); }
+  #note:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <input id="addr" spellcheck="false" aria-label="Address" title="A name, an address or a register: shell_buffer, $0400, io_buffer+$20, sp. Press Enter">
+  <button id="back" title="Back one page" aria-label="Back one page">◀</button>
+  <button id="next" title="Forward one page" aria-label="Forward one page">▶</button>
+</div>
+<div id="note"></div>
+<div id="dump"></div>
+<script nonce="NONCE">
+  const vscode = acquireVsCodeApi();
+  const $ = id => document.getElementById(id);
+  const addr = $('addr'), dump = $('dump'), note = $('note');
+  const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+  const cols = 16;                           // bytes to a line, as hexdump -C
+  const LINE = 4 + 2 + cols * 3 + 1 + 1 + cols; // characters in a line
+  let expr = '$0000', offset = 0, rows = 8, last = null, editing = false;
+
+  /** As many lines as the panel is high; a panel too narrow for a line scrolls sideways. */
+  function fit() {
+    const probe = document.createElement('span');
+    probe.textContent = '0'.repeat(50);
+    dump.append(probe);
+    const ch = probe.getBoundingClientRect().width / 50;
+    probe.remove();
+    const bar = LINE * ch > dump.clientWidth - 16 ? 12 : 0;   // room for the scroll bar
+    rows = Math.max(1, Math.floor((dump.offsetHeight - bar) / parseFloat(getComputedStyle(dump).lineHeight)));
+  }
+  function want() { fit(); vscode.postMessage({ type: 'want', expr, offset, count: cols * rows }); }
+
+  function span(cls, text, parent) {
+    const s = document.createElement('span');
+    s.className = cls; s.textContent = text;
+    parent.append(s);
+    return s;
+  }
+
+  function draw(m) {
+    last = m;
+    if (editing) return;
+    // The first and last page can't go further: keep the offset at what is shown.
+    offset = m.base - m.at;
+    const changed = new Set(m.changed);
+    const out = document.createDocumentFragment();
+    for (let r = 0; r < m.bytes.length; r += cols) {
+      const line = document.createElement('div');
+      span('a', hex(m.base + r, 4) + '  ', line);
+      const n = Math.min(cols, m.bytes.length - r);
+      for (let i = r; i < r + n; i++) {
+        const s = span('b' + (changed.has(i) ? ' c' : '') + (m.base + i === m.at ? ' at' : ''), hex(m.bytes[i], 2), line);
+        s.dataset.i = i;
+        s.title = `$${hex(m.base + i, 4)} = ${m.bytes[i]}`;
+        line.append(i - r === 7 ? '  ' : ' ');     // a wider gap in the middle
+      }
+      line.append(' '.repeat((cols - n) * 3 + (n < 8 ? 2 : 1)));
+      span('t', m.bytes.slice(r, r + n).map(v => (v >= 0x20 && v < 0x7f ? String.fromCharCode(v) : '.')).join(''), line);
+      out.append(line);
+    }
+    dump.replaceChildren(out);
+  }
+
+  /** Double-click a byte: type two hex digits, Enter writes it. */
+  dump.ondblclick = e => {
+    const s = e.target.closest?.('.b');
+    if (!s || !last || editing) return;
+    const address = last.base + Number(s.dataset.i);
+    const box = document.createElement('input');
+    box.className = 'edit'; box.maxLength = 2; box.value = s.textContent;
+    editing = true;
+    s.replaceChildren(box);
+    box.focus(); box.select();
+    const done = write => {
+      if (!editing) return;
+      editing = false;
+      if (write && /^[0-9a-f]{1,2}$/i.test(box.value)) vscode.postMessage({ type: 'write', address, value: parseInt(box.value, 16) });
+      draw(last);
+    };
+    box.onkeydown = k => { if (k.key === 'Enter') done(true); else if (k.key === 'Escape') done(false); };
+    box.onblur = () => done(false);
+  };
+
+  addr.onkeydown = e => {
+    if (e.key !== 'Enter' || !addr.value.trim()) return;
+    expr = addr.value.trim(); offset = 0;
+    want();
+  };
+  const move = by => { offset += by; want(); };
+  $('back').onclick = () => move(-cols * rows);
+  $('next').onclick = () => move(cols * rows);
+  dump.addEventListener('wheel', e => { if (e.deltaY && !e.shiftKey) move(Math.sign(e.deltaY) * cols * 2); }, { passive: true });
+  new ResizeObserver(() => { if (!editing) want(); }).observe(document.body);
+
+  addEventListener('message', ({ data: m }) => {
+    if (m.type === 'start') { expr = addr.value = m.expr; want(); }
+    else if (m.type === 'dump') { if (m.expr === expr) { note.textContent = ''; draw(m); } }
+    else if (m.type === 'error') { if (m.expr === expr) { note.textContent = m.text; dump.replaceChildren(); } }
+    else if (m.type === 'none') { note.textContent = 'Press F5 to debug a program.'; dump.replaceChildren(); }
+  });
+  vscode.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>

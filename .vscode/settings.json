@@ -11,7 +11,8 @@
   "explorerExclude.backup": {},
   "idf.pythonInstallPath": "/opt/homebrew/opt/python@3.12/Frameworks/Python.framework/Versions/3.12/bin/python3",
   "makefile.configureOnOpen": false,
-  "C_Cpp.codeAnalysis.clangTidy.path": "/Users/regevtal/Documents/C64Tools/llvm-mos/bin/clang-tidy",
+  "C_Cpp.codeAnalysis.clangTidy.path": "/home/regev/Documents/c64/llvm-mos-linux/llvm-mos/bin/clang-tidy",
   "explorerExcludeManager.backup": {},
-  "rpw65.syntax": "ca65"
+  "rpw65.syntax": "ca65",
+  "cmake.sourceDirectory": "/home/regev/Documents/projects/6502/graphics-card"
 }

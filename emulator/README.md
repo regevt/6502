@@ -57,15 +57,67 @@ project root reloads the ROM and resets the machine.
 - **VGA screen** (the Pico console): click it, then type. Keys become PS/2
   scancodes, go through the emulated ASCII adapter, and reach your ROM's
   keyboard IRQ handler. Ctrl+Shift+V types the clipboard as key presses.
-- **Serial tab**: everything the ACIA transmits. Click the console to type
-  into the ACIA receiver; pasting works too.
+- **Serial tab**: everything the ACIA transmits, with 5,000 lines of
+  scrollback. Click the console to type into the ACIA receiver; pasting works
+  too. **Copy** (or Ctrl+Shift+C) copies the selection, or everything when
+  nothing is selected; Ctrl+C goes to the 6502 as `$03`.
+- **SD card tab**: the files on the card's FAT16 or FAT32 file system. Add files (or
+  drop them on the list), save them out, delete them, make folders. See
+  [SD card](#sd-card).
 - **Debugger tab**: registers, disassembly at PC, breakpoints, a memory view
-  and VIA/ACIA register state. F9 run/pause and F10 step work when the
-  screen isn't focused.
+  and VIA/ACIA register state. F5 run/pause, F10 step and F11 step over (runs
+  a `JSR`'s whole subroutine, stopping after it or at a breakpoint inside) work
+  when the screen isn't focused. Click a section heading to fold it; as in VS Code, folded
+  sections move to the bottom and the open ones share the height. Full screen
+  is Shift+F11. With ld65 debug files (`src/emu/symbols.ts`) it shows
+  labels, names in operands (`STZ io_block_id+1`) and source lines
+  (`sd_test.s:39`), and breakpoints and the memory address take names
+  (`sd_read_single_block`). The ROM's come from `"symbols"` in `machine.json`;
+  **Load .dbg…** adds more.
 - **Load binary…**: copies a file (such as `6502/programs/sd_test.bin`) into memory
-  at an address, optionally setting PC and running.
+  at an address and reads the `.dbg` file next to it. Optionally sets PC: a
+  running machine keeps running, a paused one stays paused at the load address
+  until **Run** (to step from the first instruction).
+- **Reload**: resets the machine, then loads the last binary again, at the same
+  address with the same PC choice, and its fresh symbols. With Set PC it lets
+  the ROM boot to the monitor prompt first, then starts the program as `R`
+  would. Rebuild, then Reload.
 - **Type file…** types a text file (such as a BASIC program saved as text) on the keyboard,
   and **Send to serial…** sends it over the ACIA (for example, `waz.txt` into Wozmon).
+- Drag the side panel's left edge to resize it (double-click it for the default).
+- **VS Code**: the emulator is a debugger for VS Code (breakpoints in `.s`
+  files, stepping by source line, registers, watch, memory). Install the
+  extension with `make vscode-debug` from the top of the repository, then
+  press F5 on a program's `.s` file. See [VS Code debugging](#vs-code-debugging).
+- The app remembers the ROM bank switch, the folders last used by
+  **Load binary…** and **Send to serial…**, the side panel width and the folded
+  Debugger sections (in its `settings.json`).
+
+## VS Code debugging
+
+The adapter (`src/renderer/dap.ts`) runs in the renderer, next to the machine,
+and speaks the Debug Adapter Protocol. The main process listens on TCP port
+6502 (127.0.0.1; `--dap-port N` for another, `0` for none) and passes the
+messages through. One debugger at a time: a new connection replaces the old.
+
+`vscode-extension/` is the VS Code side, plain JavaScript with no build step:
+it registers the debug type `6502emu`, connects VS Code to the port, and can
+start the emulator (`"emulator"` in `launch.json`). `${command:6502emu.program}`
+is the `.bin` of the `.s` file edited last. `memory.js` and `memory.html` are the
+Memory panel in the Run and Debug side bar. `make vscode-debug` links the folder
+into `~/.vscode/extensions`; reload the VS Code window after changing it.
+
+| Launch option | Meaning |
+| --- | --- |
+| `program` | The binary; its `.dbg` is read from beside it |
+| `address` | Where to load and start it (`$0400`) |
+| `stopOnEntry` | Pause at the first instruction |
+| `start` | `false`: load only, run it from the monitor yourself |
+| `port`, `host` | Where the emulator listens |
+| `emulator` | Shell command that starts the emulator when nothing listens on the port |
+
+`launch` starts the program the way the monitor's `R` does: on a fresh stack
+with `GETLINE` as the return address, so its `RTS` goes back to the prompt.
 
 ## machine.json
 
@@ -179,6 +231,12 @@ mkfs.fat -F 32 emulator/sd.img           # or give it a FAT file system
 mcopy -i emulator/sd.img myprog.bas ::   # copy files in (mtools)
 ```
 
+The **SD card** tab (`src/emu/fat.ts`) does the same from inside the
+emulator: it reads FAT16 or FAT32 on the whole image or on the first FAT16
+or FAT32 partition of an MBR, writes new names as 8.3 names only (no
+long-name entries), and saves the changed blocks to the image file at once. A 6502 program that has
+the card open isn't told: start it again after changing files.
+
 `npm test` assembles `6502/programs/sd_test` (with stand-ins for the boot-shell
 routines it imports, in `src/test/fixtures/sd-stubs.s`) and runs it against
 an emulated card. What the emulator can't show: electrical problems such as
@@ -192,10 +250,12 @@ AT28C256 in a 16 KB window at $C000-$FFFF. Switch SW2 drives the EEPROM's A14
 (`boot.bin`, the Wozmon-style monitor). `rom.bin` is the two concatenated, so `machine.json` has:
 
 ```json
-"file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low"
+"file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low",
+"symbols": { "high": "../6502/boot/boot.dbg" }
 ```
 
 `banks` maps a name to an offset into the file and `bank` is the power-on
-position. In the app, the **ROM** selector in the toolbar flips the switch and
+position. `symbols` gives the debugger each bank's ld65 debug file (a single
+path works for an unbanked ROM); BASIC has none. In the app, the **ROM** selector in the toolbar flips the switch and
 resets the CPU, as you would on the board. It stays where you put it when the
 ROM is rebuilt or the config reloaded.

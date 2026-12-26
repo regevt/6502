@@ -1,0 +1,5 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "project")(type "KiCad")(uri "${KIPRJMOD}/project.pretty")(options "")(descr ""))
+  (lib (name "6502_modules")(type "KiCad")(uri "${KIPRJMOD}/6502_modules.pretty")(options "")(descr "Plug-in modules for the 6502 laptop board"))
+)

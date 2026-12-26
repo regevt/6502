@@ -20,7 +20,7 @@ export interface MappedRegion {
   device: Device;
 }
 
-export type StopReason = 'breakpoint' | 'stopped' | 'budget';
+export type StopReason = 'breakpoint' | 'stepover' | 'step' | 'stopped' | 'budget';
 
 export class Machine {
   readonly cpu: CPU65C02;
@@ -48,6 +48,16 @@ export class Machine {
   private readonly irqSources: Device[] = [];
   private readonly unmapped: number;
   private ignoreBreakAt = -1;
+  /**
+   * Step over: stop when PC reaches `addr` with the stack back at `sp` or above
+   * (so a recursive call to the same routine doesn't stop it early). Null when off.
+   */
+  stepOverTo: { addr: number; sp: number } | null = null;
+  /**
+   * A debugger's step (by source line, step out...): asked before each
+   * instruction, stops the run when it returns true. Null when off.
+   */
+  stopWhen: (() => boolean) | null = null;
 
   /** loadOptional returns null for a file that isn't there (an SD image not inserted). */
   constructor(readonly config: MachineConfig, loadFile: FileLoader, loadOptional?: (path: string) => Uint8Array | null) {
@@ -151,7 +161,7 @@ export class Machine {
       this.sd = sd;
     }
 
-    this.serialTerm = new Terminal({ cols: 80, rows: 30, backspace: 'erase', lfImpliesCr: false });
+    this.serialTerm = new Terminal({ cols: 80, rows: 30, backspace: 'erase', lfImpliesCr: false, scrollback: 5000 });
     if (config.serial) {
       const dev = this.devices.get(config.serial.acia);
       if (!(dev instanceof Acia6551)) throw new Error(`serial.acia "${config.serial.acia}" is not an ACIA region`);
@@ -213,7 +223,11 @@ export class Machine {
     const bps = this.breakpoints;
     while (this.cpu.cycles < end) {
       const pc = this.cpu.pc;
-      if (bps.size && bps.has(pc) && pc !== this.ignoreBreakAt) { this.ignoreBreakAt = pc; return 'breakpoint'; }
+      const so = this.stepOverTo;
+      if (so && pc === so.addr && this.cpu.sp >= so.sp) { this.stepOverTo = null; return 'stepover'; }
+      const sw = this.stopWhen;
+      if (sw && sw()) { this.stopWhen = null; return 'step'; }
+      if (bps.size && bps.has(pc) && pc !== this.ignoreBreakAt) { this.ignoreBreakAt = pc; this.stepOverTo = null; this.stopWhen = null; return 'breakpoint'; }
       this.ignoreBreakAt = -1;
       if (this.cpu.stopped) return 'stopped';
       this.step();
@@ -221,7 +235,6 @@ export class Machine {
     return 'budget';
   }
 
-  /** Lets execution continue past a breakpoint the PC is sitting on. */
   /** ROM regions that have a bank switch. */
   romBanks(): { region: string; banks: string[]; bank: string }[] {
     return this.regions.filter(r => r.device instanceof Rom && r.device.banks.size > 1)
@@ -235,5 +248,6 @@ export class Machine {
     d.selectBank(bank);
   }
 
+  /** Lets execution continue past a breakpoint the PC is sitting on. */
   resumeFromBreak(): void { this.ignoreBreakAt = this.cpu.pc; }
 }

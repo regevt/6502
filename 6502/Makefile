@@ -1,14 +1,21 @@
 MINIPRO=minipro
 
+# Quiet: no command echo or directory lines. Tool errors and warnings still show.
+MAKEFLAGS += --silent --no-print-directory
+
 all: rom.bin
 
 # build: rom.bin clean.build
 build: rom.bin programs run.python
+	echo "Build OK"
 
 # basic and boot are always run; their own Makefiles rebuild only what changed.
 # (No "clean" here: it used to wipe programs/*.bin and the ROM's symbol table.)
+# rom.bin is replaced only when its bytes change: the emulator reloads the ROM
+# (and resets the machine) whenever the file is written.
 rom.bin: basic boot
-	cat basic/basic.bin boot/boot.bin > rom.bin
+	cat basic/basic.bin boot/boot.bin > rom.bin.new
+	if cmp -s rom.bin.new rom.bin; then rm rom.bin.new; else mv rom.bin.new rom.bin; fi
 
 basic:
 	$(MAKE) -C basic
