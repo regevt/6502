@@ -10,7 +10,7 @@
 | I/O | 8 KB at `$8000–$9FFF`: eight 1 KB slots, three in use |
 | Serial | W65C51N ACIA, 19,200 baud, 8N1, 5 V TTL levels |
 | Parallel I/O | W65C22S VIA: two 8-bit ports, two timers, shift register |
-| Keyboard | PS/2, through an ATmega328P PS/2-to-ASCII adapter |
+| Keyboard | PS/2, on two wires of VIA port A |
 | Display | Graphics card: 80×30 text console at 640×480, or 320×240 graphics with 2 layers and 64 sprites; VGA or SCART RGB |
 | Sound | Speaker on a VIA pin, square waves only |
 | Storage | SD card socket on VIA port A (SPI by software) |
@@ -45,7 +45,7 @@ Added to the board:
 | Part | Connected to | Function |
 | --- | --- | --- |
 | Raspberry Pi Pico 2 graphics card | J1, I/O slot 2 (`$8800`) | [Text console and graphics](../graphics-card/README.md) |
-| ATmega328P PS/2 adapter | VIA port B, CB1 | [Keyboard](09-keyboard.md) |
+| PS/2 keyboard | VIA PA7, CA1 (J4) | [Keyboard](09-keyboard.md) |
 | Speaker | VIA PA0 | [Sound](10-sound-and-sd.md#the-speaker) |
 | SD card socket | VIA PA2–PA5 | [Storage](10-sound-and-sd.md#the-sd-card) |
 | Schottky diode | J3 pins 3–4 | Lets other devices share /IRQ with the VIA ([The IRQ line](04-cpu.md#the-irq-line)) |
@@ -71,9 +71,9 @@ Added to the board:
                          └──│         │   │         │   └──────┬──────┘
                             └┬───┬───┬┘   └────┬────┘          │
                              │   │   │         │ J6        VGA / SCART
-                      PB0-7+CB1  │  PA0     serial
+                        PA7+CA1  │  PA0     serial
                          │    PA2-PA5  │
-                   PS/2 adapter  SD   speaker
+                  PS/2 keyboard  SD   speaker
 ```
 
 ## Clock-dependent figures

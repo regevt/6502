@@ -7,9 +7,9 @@
 | 1 | +5 V | | 2 | GND |
 | 3, 5, 7, … 33 | A0, A1, A2, … A15 | | 4, 6, … 18 | D0, D1, … D7 |
 | | | | 20, 22, … 34 | /IO0, /IO1, … /IO7 |
-| 35 | PHI2 | | 36 | /RES |
+| 35 | PHI2 (printed **CLK**) | | 36 | /RES |
 | 37 | /NMI | | 38 | /IRQ |
-| 39 | R/W | | 40 | /RAMWE |
+| 39 | R/W (printed **/RW**) | | 40 | /RAMWE (printed **/RW2**) |
 
 Pin by pin: [The expansion connector](../computer/11-expansion.md#pinout).
 
@@ -32,16 +32,19 @@ Pin by pin: [The expansion connector](../computer/11-expansion.md#pinout).
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | +5 V | | | 1 | +5 V | |
 | 2 | GND | | | 2 | GND | |
-| 3 | CA1 | | | 3 | CB1 | Keyboard strobe |
+| 3 | CA1 | Keyboard clock | | 3 | CB1 | |
 | 4 | CA2 | | | 4 | CB2 | |
-| 5 | PA0 | Speaker | | 5 | PB0 | Keyboard |
-| 6 | PA1 | | | 6 | PB1 | Keyboard |
-| 7 | PA2 | SD CLK | | 7 | PB2 | Keyboard |
-| 8 | PA3 | SD /CS | | 8 | PB3 | Keyboard |
-| 9 | PA4 | SD MISO | | 9 | PB4 | Keyboard |
-| 10 | PA5 | SD MOSI | | 10 | PB5 | Keyboard |
-| 11 | PA6 | | | 11 | PB6 | Keyboard |
-| 12 | PA7 | | | 12 | PB7 | Keyboard adapter |
+| 5 | PA0 | Speaker | | 5 | PB0 | |
+| 6 | PA1 | | | 6 | PB1 | |
+| 7 | PA2 | SD CLK | | 7 | PB2 | |
+| 8 | PA3 | SD /CS | | 8 | PB3 | |
+| 9 | PA4 | SD MISO | | 9 | PB4 | |
+| 10 | PA5 | SD MOSI | | 10 | PB5 | |
+| 11 | PA6 | | | 11 | PB6 | |
+| 12 | PA7 | Keyboard data | | 12 | PB7 | |
+
+The keyboard's wiring, with its two resistors, is in
+[The keyboard](../computer/09-keyboard.md#connecting-a-keyboard).
 
 ## J6: serial
 

@@ -1,23 +1,43 @@
 # 9. The keyboard
 
-## Operation
+## Connecting a keyboard
+
+The keyboard connects to header J4 with four wires. With the power off:
+
+| Keyboard | 6-pin PS/2 plug | USB plug | Connect to |
+| --- | --- | --- | --- |
+| Clock | 5 | D+ | J4 pin 3 (CA1), and 4.7 kΩ to +5 V |
+| Data | 1 | D− | J4 pin 12 (PA7), and 4.7 kΩ to +5 V |
+| +5 V | 4 | +5 V | J4 pin 1 |
+| Ground | 3 | GND | J4 pin 2 |
+
+> **Note:** the pins of a plug and a socket are mirrored. Find the wires with
+> a meter before you turn the power on: swapping +5 V and ground can damage
+> the keyboard.
+
+> **Note:** a USB keyboard works only if it can also speak PS/2. Many older
+> and simple ones can.
+
+## Testing it
+
+Copy `kbtest.prg` to the card. Type `kbtest` on the serial terminal, then
+press keys on the keyboard. Pressing and releasing `a` shows:
 
 ```
-PS/2 keyboard ──clock, data──▶ ATmega328P adapter ──ASCII, 7 bits──▶ VIA PB0-PB6
-                                                  ──strobe──────────▶ VIA CB1 ──▶ /IRQ
+1C a
+F0 1C
 ```
 
-The ATmega328P adapter decodes the keyboard's scancodes, including Shift,
-Caps Lock and Ctrl, and for each key:
+Press **Q** in the terminal to stop. The last line should end with
+`wrong: $0000`.
 
-1. puts the 7-bit code on VIA PB0–PB6 (PB7 = 0);
-2. pulses CB1; the VIA sets its CB1 flag and pulls /IRQ low.
-
-The interrupt handler reads port B, which also clears the flag.
-
-> **Note:** there is no handshake. The code stays on port B until the next
-> key; a key that arrives before the handler has read the previous one
-> replaces it.
+| It shows | Do this |
+| --- | --- |
+| Nothing | Check the keyboard's +5 V and ground |
+| `(the data wire moves, but the clock doesn't)` | Check the clock wire: J4 pin 3, not pin 4 |
+| `(clock, but the data wire stays high…)` | Check the data wire, or swap clock and data |
+| `The data wire (PA7) is low` | Check the data wire's 4.7 kΩ resistor |
+| `(bad: …)`, `(half a code…)` | Use shorter wires, and check the two resistors |
 
 ## Key codes
 
@@ -34,27 +54,16 @@ The interrupt handler reads port B, which also clears the flag.
 | ↓ | `$0A` |
 | ← | `$1C` |
 | → | `$0C` |
-| Function keys, keypad, Home, End, … | No code |
+| Keypad | Its digits, `.`, `+`, `-`, `*`, `/` and Enter |
+| Function keys, Home, End, … | No code |
 
 > **Note:** ↓ sends LF (`$0A`), which BASIC converts to Enter.
 
-> **Note:** the real board's keyboard adapter must send `$1C` for ←. If ←
-> deletes a character instead of moving, its firmware still sends `$08`.
-
 The full table is in [Character codes](../appendix/c-character-codes.md).
-
-## ROM handlers
-
-| | Monitor (`irq`) | BASIC (`IRQ_CODE`) |
-| --- | --- | --- |
-| Buffer | 256-byte ring at `$0300` (`kb_buffer`) | One key at `$0296` |
-| Pointers / flag | `kb_wptr` (`$2D`), `kb_rptr` (`$2E`) | `$0295` bit 7 |
-| Read with | `keyboard` routine | BASIC input |
-| Checks the source | No: every interrupt is a key | No |
 
 ## Reading the keyboard
 
-With the monitor ROM, through its buffer:
+In a program, with the ROM's `keyboard`:
 
 ```asm
 .import keyboard, HAS_KEY_DATA
@@ -66,23 +75,15 @@ wait_key:
         rts
 ```
 
-With interrupts disabled, by polling the VIA:
-
-```asm
-get_key:
-        lda VIA_IFR
-        and #%00010000          ; CB1 flag
-        beq get_key
-        lda VIA_PORTB           ; reading port B clears the flag
-        and #$7F
-        rts
-```
-
-Polling works when VIA interrupts are disabled in IER too, for example
-while waiting with `SEI` + `WAI` on the graphics card.
+> **Note:** this needs interrupts on. While a program has them off (`SEI`),
+> keys are lost. If a program changes them, it must put back timer 2 (ACR bit
+> 5 = 0), PA7 as an input, and the VIA's CA1 interrupt.
 
 ## Typing speed
 
 Each key costs the ROM its handler plus an echo with fixed delays. Text
 pasted as keystrokes needs a gap between characters: the emulator uses
 30 ms.
+
+Keys you type while BASIC saves or loads a program are lost. If a letter goes
+missing just after it, press the key again.

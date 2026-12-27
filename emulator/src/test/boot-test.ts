@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { parseConfig } from '../emu/config';
 import { Machine } from '../emu/machine';
 import { Ps2Keyboard } from '../emu/ps2keyboard';
-import { IRQ_CB1, Via6522 } from '../emu/via6522';
+import { IRQ_CA1, IRQ_CB1, Via6522 } from '../emu/via6522';
 
 const configPath = resolve(process.argv[2] ?? resolve(__dirname, '../../machine.json'));
 const cfg = parseConfig(readFileSync(configPath, 'utf8'));
@@ -32,7 +32,7 @@ function expectScreen(what: string, re: RegExp, timeoutSecs = 5): void {
 expectScreen('EhBASIC cold start on the Pico screen', /Enhanced BASIC[\s\S]*Ready/);
 
 m.keyboard!.type('PRINT 2+3*4\n');
-expectScreen('PRINT via the keyboard (port B / CB1)', /^ ?14$/m);
+expectScreen('PRINT via the keyboard', /^ ?14$/m);
 // Wait for the prompt: while BASIC is still printing, its Ctrl+C check reads
 // (and drops) any byte that arrives, as on the real machine.
 expectScreen('Ready after the keyboard line', /^ ?14\s+Ready\s*$/m);
@@ -111,11 +111,24 @@ if (cfg.regions.some(r => r.bankSelect)) {
   }
 }
 
+// The keyboard's two wires: the bits at each falling edge of the clock.
+{
+  const via = new Via6522('via');
+  const kb = new Ps2Keyboard(via, { ...cfg.keyboard!, via: 'via', mode: 'ps2', dataPin: 0x80, dataPort: 'A', interrupt: 'CA1' }, cfg.clockHz);
+  via.write(0x0c, 0x00);        // PCR: CA1 on the falling edge
+  let bits = '';
+  kb.key('KeyA', true); kb.key('KeyA', false);
+  for (let i = 0; i < 20000; i++) { kb.tick(1); if (via.ifr & IRQ_CA1) bits += via.read(1) >> 7; }
+  const want = '00011100001' + '00000111111' + '00011100001'; // $1C, $F0, $1C: 0, lowest bit first, odd parity, 1
+  if (bits === want) console.log('ok   - PS/2 wires: a key down and up');
+  else { failures++; console.log(`FAIL - PS/2 wires: got ${bits}, not ${want}`); }
+}
+
 // The ATmega PS/2-to-ASCII adapter: what the 6502 reads on port B at each CB1 strobe.
 {
   const via = new Via6522('via');
   via.write(2, 0x00);           // DDRB: inputs, as the ROM sets it
-  const kb = new Ps2Keyboard(via, { ...cfg.keyboard!, via: 'via', mode: 'ascii', upperCase: false }, cfg.clockHz);
+  const kb = new Ps2Keyboard(via, { ...cfg.keyboard!, via: 'via', mode: 'ascii', upperCase: false, dataPort: 'B', interrupt: 'CB1' }, cfg.clockHz);
   const got: number[] = [];
   const pump = () => {
     for (let i = 0; i < 400000; i++) {
@@ -141,7 +154,7 @@ if (cfg.regions.some(r => r.bankSelect)) {
   kb.key('F1', true); kb.key('F1', false); kb.key('NumpadDivide', true); kb.key('NumpadDivide', false); pump();
   want('keys with no table entry send nothing', []);
 
-  const up = new Ps2Keyboard(via, { ...cfg.keyboard!, via: 'via', mode: 'ascii', upperCase: true }, cfg.clockHz);
+  const up = new Ps2Keyboard(via, { ...cfg.keyboard!, via: 'via', mode: 'ascii', upperCase: true, dataPort: 'B', interrupt: 'CB1' }, cfg.clockHz);
   up.type('aZ1;\n');
   up.key('ControlLeft', true); up.key('KeyC', true); up.key('KeyC', false); up.key('ControlLeft', false);
   for (let i = 0; i < 400000; i++) { up.tick(1); if (via.ifr & IRQ_CB1) got.push(via.read(0) & 0x7f); }

@@ -30,10 +30,10 @@
 
   "keyboard": {
     "via": "via",
-    "mode": "ascii",
-    "upperCase": "low",
-    "dataPort": "B",
-    "interrupt": "CB1",
+    "mode": "ps2",
+    "dataPort": "A",
+    "dataPin": "%10000000",
+    "interrupt": "CA1",
     "extendedPrefix": true,
     "byteGapMicros": 1000,
     "typeGapMicros": 30000,

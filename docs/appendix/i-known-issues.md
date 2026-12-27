@@ -5,16 +5,12 @@
 | Issue | Where | Effect | Fix |
 | --- | --- | --- | --- |
 | `speaker_beep` uses addresses, not constants | `6502/boot/hardware/speaker.s`: `ORA %00000001`, `AND %11111110` | ORs and ANDs port A with the bytes at `$01` and `$FE`, which can change other port A pins | `ORA #%00000001`, `AND #%11111110` |
-| CA1 interrupt enabled with nothing on CA1 | `RESET` and `irq` in `boot.s` (PCR `%00010001`, IER `%10010010`) | Noise on CA1 is stored as a key | Enable only CB1 (PCR `%00010000`, IER `%10010000`), or tie CA1 to a level |
-| `irq` does not check the source | `irq` in `boot.s` | Any other interrupt source is stored as a key and never cleared | Test VIA IFR bit 4 first. Programs can install a handler in `irq_vector` |
-| Unused keyboard decoder | `boot.s` includes `hardware/keyboard.s`, never called | ROM space | Remove the include |
 
 ## BASIC ROM
 
 | Issue | Where | Effect | Fix |
 | --- | --- | --- | --- |
 | One-key keyboard buffer | `IRQ_CODE`, `ACIAin` in `min_mon.s` | A key typed before the last one was read replaces it | A ring buffer, as in the monitor |
-| Interrupt code does not check the source | `IRQ_CODE` in `min_mon.s` | Any other source is taken as a key | Test VIA IFR first |
 
 ## Graphics card
 

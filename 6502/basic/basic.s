@@ -1321,6 +1321,7 @@ LAB_147A
 LAB_1491
       LDX   #des_sk           ; set descriptor stack pointer
       STX   next_s            ; save descriptor stack pointer
+      SEI                     ; an interrupt here would overwrite the return address
       PLA                     ; pull return address low byte
       TAX                     ; copy return address low byte
       PLA                     ; pull return address high byte
@@ -1328,6 +1329,7 @@ LAB_1491
       STA   LAB_SKFF          ; save to cleared stack
       LDX   #$FD              ; new stack pointer
       TXS                     ; reset stack
+      CLI
       LDA   #$00              ; clear byte
 ;*** fix p2: no longer necessary as the continue pointer is saved anyway
 ;      STA   Cpntrh            ; clear continue pointer high byte

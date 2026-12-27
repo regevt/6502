@@ -17,7 +17,7 @@ Wozmon-style monitor, and Enhanced BASIC, selected with a switch.
 | 6 | [BASIC](06-basic.md) | EhBASIC on this machine: memory, I/O, interrupts |
 | 7 | [The VIA](07-via.md) | W65C22 registers, port pins, timers |
 | 8 | [The serial port](08-serial.md) | W65C51 registers, line settings, connecting a PC |
-| 9 | [The keyboard](09-keyboard.md) | The PS/2 adapter, key codes, reading keys |
+| 9 | [The keyboard](09-keyboard.md) | Connecting and testing it, key codes, reading keys |
 | 10 | [Sound and the SD card](10-sound-and-sd.md) | The speaker, SD card wiring and SPI |
 | 11 | [The expansion connector](11-expansion.md) | J1 pinout, free I/O slots, adding devices |
 | 12 | [Programming in assembly](12-programming.md) | Tools, linker config, calling the ROM, memory rules |

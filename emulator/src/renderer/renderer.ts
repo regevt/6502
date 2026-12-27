@@ -866,7 +866,8 @@ function renderMap(): void {
   hw.push(`Vectors  NMI $${hex4(m.peek(0xfffa) | (m.peek(0xfffb) << 8))}  RESET $${hex4(m.peek(0xfffc) | (m.peek(0xfffd) << 8))}  IRQ $${hex4(m.peek(0xfffe) | (m.peek(0xffff) << 8))}`);
   if (cfg.keyboard) {
     const k = cfg.keyboard;
-    hw.push(`${k.mode === 'ascii' ? 'PS/2 keyboard via ATmega ASCII adapter' : 'PS/2 keyboard (raw scancodes)'} → ${k.via} port ${k.dataPort}, strobe ${k.interrupt}` +
+    hw.push(k.mode === 'ps2' ? `PS/2 keyboard → ${k.via}: clock ${k.interrupt}, data port ${k.dataPort} pin ${Math.log2(num(k.dataPin, 1))}`
+      : `${k.mode === 'ascii' ? 'PS/2 keyboard via ATmega ASCII adapter' : 'PS/2 keyboard (raw scancodes)'} → ${k.via} port ${k.dataPort}, strobe ${k.interrupt}` +
       (k.enablePort ? `, enabled by port ${k.enablePort} mask $${hex2(num(k.enableMask))} (${k.enableActiveHigh === false ? 'active low' : 'active high'})` : '') +
       (k.extendedPrefix ? ', sends E0 for extended keys' : ''));
   }

@@ -111,6 +111,7 @@ The CPU uses zero page (`$0000–$00FF`) for short addressing and page 1
 | `$0030–$00FF` | Free | Most of it used by BASIC | Free under the monitor. `edit` uses `$0030–$007D` |
 | `$0100–$01FF` | Stack | Stack | Stack |
 | `$0200–$027F` | Input line (`IN`) | Vectors, IRQ code, input line | — |
+| `$0297–$0299` | Keyboard | Keyboard | — |
 | `$02FE–$02FF` | `irq_vector` | — | Point it at your own IRQ handler |
 | `$0300–$03FF` | Keyboard buffer | Program memory | — |
 | `$0400–$79FF` | Free | Program memory | **Programs load here**. `edit` keeps its text here |

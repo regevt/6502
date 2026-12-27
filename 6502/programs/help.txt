@@ -131,4 +131,5 @@ basic   Start BASIC, or load a BASIC program
 In BASIC:
   SAVE "GAME"     Save your program as game.bas
   LOAD "GAME"     Load it again
+  LOAD "$"        See the files
   CALL 752        Come back here (or press reset). Save first!

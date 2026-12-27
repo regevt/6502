@@ -1,7 +1,7 @@
 # G. The emulator
 
 `emulator/` emulates this machine: the W65C02, the memory map, the VIA with
-the keyboard adapter and SD card, the ACIA, the two-image ROM and its
+the keyboard and SD card, the ACIA, the two-image ROM and its
 switch, and the graphics card. It runs `rom.bin` and programs unchanged.
 All options are in [`emulator/README.md`](../../emulator/README.md).
 
@@ -29,7 +29,7 @@ Machine Config…**).
 
 | Part | Function |
 | --- | --- |
-| Screen | The graphics card. Click it and type: keys go through the emulated keyboard adapter |
+| Screen | The graphics card. Click it and type: keys go to the ROM as from a real PS/2 keyboard |
 | Run, Pause, Step, Step over, Reset | CPU control. F5 run/pause, F10 step, F11 step over (a `JSR` runs its whole subroutine). The keys work when the screen isn't focused |
 | ROM | What a reset starts: BASIC (low) or shell and monitor (high); changing it resets. Kept between runs. Follows the `basic` command |
 | Insert…, Eject | SD card image |
@@ -161,7 +161,7 @@ connected, and VS Code follows them.
       "symbols": { "high": "../6502/boot/boot.dbg" } }
   ],
   "vga":      { "region": "display", "videoChip": true, "output": "vga", "rgb333": true },
-  "keyboard": { "via": "via", "mode": "ascii", "upperCase": "low", "dataPort": "B", "interrupt": "CB1" },
+  "keyboard": { "via": "via", "mode": "ps2", "dataPort": "A", "dataPin": "%10000000", "interrupt": "CA1" },
   "sdcard":   { "via": "via", "port": "A", "cs": "%00001000", "clk": "%00000100",
                 "mosi": "%00100000", "miso": "%00010000", "image": "sd.img" },
   "serial":   { "acia": "acia", "charGapMicros": 600 }
@@ -174,7 +174,8 @@ connected, and VS Code follows them.
 | --- | --- |
 | `clockHz` | CPU clock: 1,843,200 |
 | `"init": "random"` | RAM starts with random contents, as real static RAM does |
-| `upperCase` | Letters sent as capitals: `true` always, `false` never, `"low"` only with the `low` ROM bank (BASIC) |
+| `mode` | `"ps2"`: the keyboard's two wires, the clock on `interrupt` and the data on `dataPin`. `"ascii"`: the older ATmega328P adapter, for an older ROM |
+| `upperCase` | `"ascii"` only. Letters sent as capitals: `true` always, `false` never, `"low"` only with the `low` ROM bank (BASIC) |
 | `videoChip` | `true`: the full graphics card. `false`: console only; writes to `$8801–$8803` become console text |
 | `output` | `"vga"`, `"tv50"` (the TV jumper), `"tv60"` (firmware built with `TV_60HZ`) |
 | `rgb333` | `true`: colours rounded to the card's 3-bit output. `false`: full 12-bit colours |
@@ -187,7 +188,7 @@ connected, and VS Code follows them.
 ## Accuracy
 
 The emulator follows the VIA's flags and timers, the ACIA's single receive
-byte, the keyboard adapter's missing handshake, the console's fonts and
+byte, the keyboard's clock and data, the console's fonts and
 escape codes, the SD card's commands and the graphics card's line-by-line
 drawing. It does not model electrical faults: wiring, pull-ups, level
 shifter speed, marginal timing or supply noise.
@@ -258,7 +259,7 @@ In `emulator/`:
 | `machine.ts` | Memory map, bus, clock |
 | `via6522.ts` | W65C22 |
 | `acia6551.ts` | W65C51 |
-| `ps2keyboard.ts` | Keyboard and adapter |
+| `ps2keyboard.ts` | Keyboard |
 | `sdcard.ts` | SD card, SPI mode |
 | `fat.ts` | FAT16 and FAT32 files on the card image (the SD card tab) |
 | `symbols.ts` | Reads ld65 `.dbg` files: names and source lines for the debugger |

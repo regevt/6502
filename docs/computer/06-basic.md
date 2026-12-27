@@ -34,16 +34,29 @@ LIST
 | --- | --- |
 | `SAVE "HELLO"` | Save the program. If there is a `HELLO.BAS` already, it is replaced |
 | `LOAD "HELLO"` | Load it. The program in memory is replaced |
+| `LOAD "$"` | See the names of the files. The program in memory stays |
 
 The files go in the folder you were in when you typed `basic`. In the shell,
 `basic hello` starts BASIC with the program loaded: type `RUN` to run it.
+
+`LOAD "$"` shows all the files in the folder, also those that aren't BASIC
+programs. A name that ends in `/` is a folder:
+
+```
+LOAD "$"
+HELLO.BAS       GAME.BAS        NOTES.TXT       BIN/
+
+Ready
+```
+
+To delete or rename a file, go to the shell.
 
 > **Note:** `cat` and `edit` can't show these files: use `LIST` in BASIC.
 
 | BASIC says | Do this |
 | --- | --- |
 | `No SD card` | Insert the card, then type the command again. Your program is still there |
-| `No such file or folder` | Check the name, and the folder, with `ls` in the shell |
+| `No such file or folder` | Check the name with `LOAD "$"` |
 | `There's no program to save` | Type a program in, or load one, first |
 | `Names are up to 8 letters, a dot and 3 more` | Use a shorter name |
 | `That's not a BASIC program` | `LOAD` only takes files that `SAVE` made |
@@ -62,8 +75,8 @@ Or press reset. Either way the program in memory is gone, so save it first.
 
 At reset BASIC:
 
-1. sets the VIA: CB1 interrupt on a rising edge, port B input, port A
-   output, except PA4 (the SD card's data);
+1. sets the VIA: the keyboard's interrupt (CA1), port B input, port A
+   output, except PA4 (the SD card's data) and PA7 (the keyboard's);
 2. sets the stack pointer and clears decimal mode;
 3. sets the ACIA to 19,200 baud, 8N1, no interrupts;
 4. resets the graphics card's display, as the monitor does
@@ -84,7 +97,7 @@ At reset BASIC:
 | Case | Input is converted to capitals. Keywords and variable names are capitals |
 | Line end | LF is converted to CR |
 | Break | Ctrl+C stops a running program |
-| `LOAD`, `SAVE` | Do nothing |
+| `LOAD`, `SAVE` | Files on the SD card ([Saving your programs](#saving-your-programs)) |
 
 > **Note:** the keyboard holds one key. A key typed before BASIC reads the
 > previous one replaces it. Send long text through the serial port, with a
@@ -102,6 +115,7 @@ At reset BASIC:
 | `$024D–$0294` | Input line |
 | `$0295` | Key flag: bit 7 set when a key is waiting |
 | `$0296` | Waiting key |
+| `$0297–$029A` | Keyboard |
 | `$02A0–$02D5` | `SAVE` and `LOAD` |
 | `$02F0–$02FD` | `CALL 752` |
 | `$0300–$79FF` | Program, variables, arrays, strings |
@@ -114,7 +128,7 @@ Numbers may be decimal or `$` hex.
 
 | Device | Address | Decimal |
 | --- | --- | --- |
-| VIA port B (keyboard) | `$8000` | 32768 |
+| VIA port B (free) | `$8000` | 32768 |
 | VIA port A | `$8001` | 32769 |
 | ACIA data | `$8400` | 33792 |
 | Graphics card console | `$8800` | 34816 |
@@ -169,9 +183,10 @@ memory, or load it at a fixed address in the shell first, then type `basic`
 
 `$FFFE` points at code in page 2 (`IRQ_vec`, `$020D`) that:
 
-1. sets EhBASIC's interrupt flag (for `ON IRQ`);
-2. reads the key from VIA port B into `$0296` and sets bit 7 of `$0295`;
-3. clears the VIA's CB1 flag and returns.
+1. takes one bit from the keyboard. When a key is complete, it puts it in
+   `$0296` and sets bit 7 of `$0295`;
+2. sets EhBASIC's interrupt flag (for `ON IRQ`), for a key and for any
+   interrupt that isn't the keyboard's.
 
-Every interrupt is taken as a key. The code is in RAM, so a machine-code
+The code is in RAM, so a machine-code
 routine can patch it to check other sources first.

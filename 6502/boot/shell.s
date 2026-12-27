@@ -8,7 +8,7 @@
 ; boot.s: names for the assembler (asm_names)
 .import RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, speaker_beep, acia_delay
 .import keyboard, VDP_BASE, ACIA_DATA, ACIA_STATUS, ACIA_COMMAND, ACIA_CONTROL
-.import VIA_PORTA, VIA_PORTB, VIA_DDRA, VIA_DDRB, VIA_SR, VIA_ACR, VIA_PCR, VIA_IFR, VIA_IER
+.import VIA_PORTA, VIA_PORTA_2, VIA_PORTB, VIA_DDRA, VIA_DDRB, VIA_SR, VIA_ACR, VIA_PCR, VIA_IFR, VIA_IER
 .import VIA_T1C_L, VIA_T1C_H, VIA_T1L_L, VIA_T1L_H, VIA_T2C_L, VIA_T2C_H
 .importzp HAS_KEY_DATA, kb_wptr, kb_rptr
 
@@ -21,7 +21,7 @@
 .import name_check
 .import dir_make, file_create, file_delete, file_save, file_save_prg, save_from, save_len
 .import fat_move, fat_copy, dir_delete, move_folder
-.importzp SD_ERR_NOT_FAT16, SD_ERR_EXISTS, SD_ERR_NOT_FOUND, SD_ERR_INSIDE, SD_ERR_FOLDER
+.importzp SD_ERR_NOT_FAT16, SD_ERR_EXISTS, SD_ERR_NOT_FOUND, SD_ERR_INSIDE, SD_ERR_FOLDER, SD_ERR_BAD_NAME
 .import file_open, file_read, file_bytes, io_buffer
 .import hex_print_byte
 
@@ -942,9 +942,12 @@ basic_file_job:
   sta edit_folder + 1
   jsr open_edit_folder
   bcs @error
+  jsr @is_list                    ; "$" isn't a file: LOAD lists the folder
   lda basic_job
   jne @load
 
+  lda #SD_ERR_BAD_NAME
+  bcs @error
   sec                             ; SAVE: from BASIC_START to BASIC_END
   lda BASIC_END
   sbc #<BASIC_START
@@ -993,6 +996,7 @@ basic_file_job:
   rts
 
 @load:
+  jcs @list
   lda #<FILE_NAME
   ldx #>FILE_NAME
   jsr fat_find
@@ -1018,7 +1022,7 @@ basic_file_job:
   cmp #4
   lda file_size + 1
   sbc #0
-  bcc @not_basic
+  jcc @not_basic
   lda file_size
   cmp #<(LOAD_END - BASIC_START + 3)
   lda file_size + 1
@@ -1088,6 +1092,81 @@ basic_file_job:
   .byte " is loaded", $0D, $0A, 0
 @loaded:
   lda #FILE_LOADED
+  rts
+
+; The names in the folder, in 5 columns; a folder ends in "/". It doesn't stop
+; after a page like ls: the keyboard is BASIC's now.
+@list:
+  lda edit_folder
+  ldx edit_folder + 1
+  jsr dir_open
+  bcs @list_error
+  stz cat_column
+@entry:
+  jsr dir_next
+  bcs @list_end
+  lda fat_name                    ; not "." and ".."
+  cmp #'.'
+  beq @entry
+  lda #<fat_name
+  ldx #>fat_name
+  jsr print_str
+  ldx #0
+@length:
+  lda fat_name, x
+  beq @mark
+  inx
+  bra @length
+@mark:
+  phx
+  lda file_attr
+  and #$10
+  beq @mark_file
+  lda #'/'
+  bra @marked
+@mark_file:
+  lda #' '
+@marked:
+  jsr OUTCH
+  plx
+  inc cat_column
+  lda cat_column
+  cmp #5
+  bne @pad
+  stz cat_column
+  jsr shell_newline
+  bra @entry
+@pad:                             ; to 16 characters
+  phx
+  lda #' '
+  jsr OUTCH
+  plx
+  inx
+  cpx #15
+  bcc @pad
+  bra @entry
+@list_end:
+  cmp #SD_END
+  bne @list_error
+  lda cat_column                  ; end the last row
+  beq @listed
+  jsr shell_newline
+@listed:
+  lda #FILE_DONE
+  rts
+@list_error:
+  jmp @error
+
+@is_list:                         ; carry set = the name is "$" (BASIC has put
+  lda FILE_NAME                   ; ".BAS" after it)
+  cmp #'$'
+  bne @a_file
+  lda FILE_NAME + 1
+  cmp #'.'
+  beq @it_is                      ; (that sets the carry)
+@a_file:
+  clc
+@it_is:
   rts
 
 ; cat NAME: print a file as text, a page at a time
@@ -2810,6 +2889,7 @@ asm_names:
   ROM_NAME ACIA_COMMAND
   ROM_NAME ACIA_CONTROL
   ROM_NAME VIA_PORTA
+  ROM_NAME VIA_PORTA_2
   ROM_NAME VIA_PORTB
   ROM_NAME VIA_DDRA
   ROM_NAME VIA_DDRB

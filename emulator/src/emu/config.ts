@@ -88,9 +88,12 @@ export interface KeyboardConfig {
   /**
    * What reaches the VIA: "scancode" = raw set-2 bytes (make, F0 break, E0),
    * "ascii" = the ATmega328P PS/2-to-ASCII adapter (7-bit ASCII, one strobe per
-   * character, no handshake).
+   * character, no handshake), "ps2" = the keyboard's own two wires: its clock on
+   * `interrupt`, its data on the `dataPin` bit of `dataPort`.
    */
-  mode: 'scancode' | 'ascii';
+  mode: 'scancode' | 'ascii' | 'ps2';
+  /** ps2 mode: the port bit the data wire is on, as a mask. */
+  dataPin: Num;
   /**
    * ascii mode: the adapter sends capital letters only (Shift and Caps Lock don't matter).
    * A string: only while the ROM switch is on the bank of that name ("low": BASIC).
@@ -179,7 +182,7 @@ const VGA_DEFAULTS: Omit<VgaConfig, 'via'> = {
   font: 0, bootScreen: true, cr2crlf: false, lf2crlf: false,
 };
 const KEYBOARD_DEFAULTS: Omit<KeyboardConfig, 'via'> = {
-  mode: 'scancode', upperCase: false, dataPort: 'A', interrupt: 'CA1', enableActiveHigh: true, extendedPrefix: true,
+  mode: 'scancode', dataPin: 0x01, upperCase: false, dataPort: 'A', interrupt: 'CA1', enableActiveHigh: true, extendedPrefix: true,
   byteGapMicros: 1000, typeGapMicros: 30000, ackTimeoutMicros: 50000,
 };
 const SERIAL_DEFAULTS: Omit<SerialConfig, 'acia'> = { charGapMicros: 600 };
@@ -201,7 +204,7 @@ export function parseConfig(text: string): MachineConfig {
   }
   if (cfg.keyboard) {
     cfg.keyboard = { ...KEYBOARD_DEFAULTS, ...cfg.keyboard };
-    if (cfg.keyboard.mode !== 'scancode' && cfg.keyboard.mode !== 'ascii') throw new Error('config: keyboard "mode" must be "scancode" or "ascii"');
+    if (!['scancode', 'ascii', 'ps2'].includes(cfg.keyboard.mode)) throw new Error('config: keyboard "mode" must be "ps2", "ascii" or "scancode"');
   }
   if (cfg.serial) cfg.serial = { ...SERIAL_DEFAULTS, ...cfg.serial };
   if (cfg.sdcard) cfg.sdcard = { ...SDCARD_DEFAULTS, ...cfg.sdcard };

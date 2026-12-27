@@ -220,7 +220,7 @@
 ;==============================================================================
 
 .macpack longbranch               ; jeq, jne...: branches that reach any distance
-.import VIA_DDRA, VIA_PORTA
+.import VIA_DDRA, VIA_PORTA_2     ; (not VIA_PORTA: hardware/ps2.s says why)
 .import print_text, text_len, print_hex_dump   ; ../utils/console.s
 
 ; The card, block by block
@@ -449,7 +449,7 @@ sd_init:
 ;------------------------------------------------------------------------------
 via_setup:
   lda #(SD_CS | SD_MOSI)          ; card not selected, data line high
-  sta VIA_PORTA
+  sta VIA_PORTA_2
   lda VIA_DDRA                    ; our three pins are outputs, MISO an input;
   ora #(SD_CS | SD_MOSI | SD_CLK) ; the other pins (the speaker on PA0) stay
   and #<~SD_MISO                  ; as they were
@@ -795,9 +795,9 @@ spi_idle_byte:
   ldx #8
 @bit:
   lda #(SD_CS | SD_MOSI)          ; clock low
-  sta VIA_PORTA
+  sta VIA_PORTA_2
   lda #(SD_CS | SD_MOSI | SD_CLK) ; clock high
-  sta VIA_PORTA
+  sta VIA_PORTA_2
   dex
   bne @bit
   rts
@@ -813,10 +813,10 @@ spi_byte:
   bcc @put
   lda #SD_MOSI
 @put:
-  sta VIA_PORTA                   ; the bit on MOSI, clock low, card selected
+  sta VIA_PORTA_2                 ; the bit on MOSI, clock low, card selected
   ora #SD_CLK
-  sta VIA_PORTA                   ; clock high: the card takes our bit...
-  lda VIA_PORTA                   ; ...and we take its bit from MISO
+  sta VIA_PORTA_2                 ; clock high: the card takes our bit...
+  lda VIA_PORTA_2                 ; ...and we take its bit from MISO
   and #SD_MISO
   cmp #SD_MISO                    ; carry = the bit received
   rol in_tmp

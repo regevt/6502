@@ -33,6 +33,9 @@ Pico, so the four ports repeat every 4 bytes.
 write strobe = (/IO2 low) AND (R/W low)
 ```
 
+Pin 19 of [the ROM switch chip](../computer/11-expansion.md#the-rom-switch)
+makes it.
+
 The strobe is high for the whole of a write cycle to `$8800–$8BFF`, about
 512–528 ns at 1.8432 MHz.
 
@@ -52,7 +55,7 @@ internal pull-downs: unconnected, every write goes to the console.
 | Measure | Detail |
 | --- | --- |
 | Ground wires | Several between the computer, the level shifter and the Pico; one next to A0 and A1 |
-| Decoupling | 100 nF ceramic across each supply: level shifter LV and HV, the strobe gate, Pico 3V3 and VSYS |
+| Decoupling | 100 nF ceramic across each supply: level shifter LV and HV, the ROM switch chip, Pico 3V3 and VSYS |
 | No external pull-downs on A0, A1 | They would weaken the level shifter's high level |
 | Short wires | Strobe, A0, A1; away from PHI2 |
 
@@ -160,7 +163,7 @@ the grounds of the Pico, the computer, the level shifter and the screen.
 | 1 | Raspberry Pi Pico 2 | Controller |
 | 1 | Waveshare VGA PS2 Board, 75 Ω resistors removed | Colour DAC, sync, VGA socket |
 | 1 | 12-channel BSS138 level shifter | Bus inputs, /IRQ |
-| 1 | Write strobe gate | `/IO2 AND R/W` |
+| | [ROM switch chip](../computer/11-expansion.md#the-rom-switch), pin 19 | Write strobe (part of the computer) |
 | 2 | 1N5819 | VSYS feed; J3 pins 3–4 |
 | 5 | 100 nF ceramic capacitor | Decoupling |
 | 1 | 2-pin header and jumper | Output select |

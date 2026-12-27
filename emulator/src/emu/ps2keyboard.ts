@@ -130,6 +130,10 @@ export class AsciiAdapter {
  * decodes them itself, leaves the ASCII byte on the port and pulses the strobe
  * for each character, with no handshake, as a real key press arrives (one
  * scancode byte every `byteGapMicros`).
+ *
+ * In "ps2" mode the keyboard's two wires go straight to the VIA: the clock to
+ * CA1/CB1, the data to one port pin. A scancode byte is 11 bits (start, 8 data,
+ * odd parity, stop), and each bit is there while the clock is low.
  */
 export class Ps2Keyboard {
   /** Scancode bytes to send; PAUSE marks the gap between typed characters. */
@@ -151,6 +155,9 @@ export class Ps2Keyboard {
     this.flag = cfg.interrupt === 'CA1' ? IRQ_CA1 : IRQ_CB1;
     this.enableMask = num(cfg.enableMask, 0);
     this.adapter = cfg.mode === 'ascii' ? new AsciiAdapter(cfg.upperCase === true) : null;
+    this.halfCycles = Math.round((40 * clockHz) / 1e6);
+    this.dataPin = num(cfg.dataPin, 0x01);
+    if (cfg.mode === 'ps2') this.setClock(true);
     const drive = () => (this.enabled() ? this.current : 0xff);
     if (cfg.dataPort === 'A') via.inputA = drive; else via.inputB = drive;
   }
@@ -158,6 +165,45 @@ export class Ps2Keyboard {
   /** The ROM switch is on this bank: with `upperCase` naming a bank, capitals only there. */
   romBank(bank: string): void {
     if (this.adapter && typeof this.cfg.upperCase === 'string') this.adapter.forceUpper = this.cfg.upperCase === bank;
+  }
+
+  // "ps2" mode
+  /** Half a period of the keyboard's clock (12.5 kHz). */
+  private readonly halfCycles: number;
+  private readonly dataPin: number;
+  /** The bits of the byte on its way, and how many half periods of it are done. */
+  private frame: number[] = [];
+  private half = 0;
+
+  private setClock(level: boolean): void {
+    if (this.cfg.interrupt === 'CA1') this.via.setCA1(level); else this.via.setCB1(level);
+  }
+  private setData(bit: number): void { this.current = bit ? 0xff : 0xff & ~this.dataPin; }
+
+  private tickWires(cycles: number): void {
+    this.waitCycles -= cycles;
+    while (this.waitCycles <= 0) {
+      if (!this.frame.length) {
+        if (!this.queue.length) { this.waitCycles = 0; return; }
+        const next = this.queue.shift()!;
+        if (next === PAUSE) { this.waitCycles += this.typeGapCycles; continue; }
+        const bits = Array.from({ length: 8 }, (_, i) => (next >> i) & 1);
+        this.frame = [0, ...bits, 1 ^ bits.reduce((a, b) => a ^ b), 1];
+        this.half = 0;
+      }
+      // Even: the clock goes high and the next bit is put on the data wire. Odd: the clock falls.
+      const bit = this.half >> 1;
+      this.setClock(!(this.half & 1));
+      if (bit === this.frame.length) {
+        this.frame = [];
+        this.setData(1);
+        this.waitCycles += Math.max(this.halfCycles, this.gapCycles - 22 * this.halfCycles);
+      } else {
+        if (!(this.half & 1)) this.setData(this.frame[bit]);
+        this.half++;
+        this.waitCycles += this.halfCycles;
+      }
+    }
   }
 
   private enabled(): boolean {
@@ -201,8 +247,11 @@ export class Ps2Keyboard {
   }
 
   pending(): number { return this.queue.filter(b => b !== PAUSE).length; }
-  clear(): void { this.queue = []; this.waitingAck = false; this.adapter?.reset(); }
-  get mode(): 'scancode' | 'ascii' { return this.adapter ? 'ascii' : 'scancode'; }
+  clear(): void {
+    this.queue = []; this.waitingAck = false; this.adapter?.reset();
+    if (this.cfg.mode === 'ps2') { this.frame = []; this.setData(1); this.setClock(true); }
+  }
+  get mode(): KeyboardConfig['mode'] { return this.cfg.mode; }
 
   private strobe(): void {
     // Pulse the strobe line; the VIA latches whichever edge PCR selects.
@@ -211,6 +260,7 @@ export class Ps2Keyboard {
   }
 
   tick(cycles: number): void {
+    if (this.cfg.mode === 'ps2') { this.tickWires(cycles); return; }
     if (this.waitCycles > 0) this.waitCycles -= cycles;
     if (this.adapter) {
       // One PS/2 byte reaches the adapter every byteGapMicros; it answers at once.

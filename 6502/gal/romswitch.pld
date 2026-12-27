@@ -1,0 +1,43 @@
+GAL16V8
+ROMSW
+
+RES   IO7   IO6   RAMWE IO2   RW    GND7  GND8  GND9  GND
+GND11 NC    NC    NC    NC    NC    NC    SHELL READY VCC
+
+; SHELL goes to ROM pin 1 (A14): high = shell, low = BASIC.
+; The names are the levels on the pins.
+
+SHELL = /RES
+      + /IO6 * /RAMWE
+      + SHELL * IO7
+      + SHELL * RAMWE
+
+; READY tells the graphics card that a byte is coming: high during a write to
+; $8800-$8BFF.
+
+READY = /IO2 * /RW
+
+DESCRIPTION
+
+Switches the ROM between the shell and BASIC, and makes the graphics card's
+ready line.
+
+  Reset             shell
+  A write to $9800  shell
+  A write to $9C00  BASIC
+
+The code that writes to these addresses must run from RAM.
+
+  Pin 1   /RES    J1 pin 36
+  Pin 2   /IO7    J1 pin 34
+  Pin 3   /IO6    J1 pin 32
+  Pin 4   /RAMWE  J1 pin 40
+  Pin 5   /IO2    J1 pin 24
+  Pin 6   R/W     J1 pin 39
+  Pin 18  SHELL   ROM pin 1 (disconnect SW2 from it first)
+  Pin 19  READY   the level shifter, and from there Pico GPIO 8
+  Pins 7-9, 10 and 11: ground.  Pin 20: +5 V.
+  Pins 12-17: leave them unconnected, they are outputs.
+
+Compile it:   galasm romswitch.pld
+Write it:     minipro -p GAL16V8D -w romswitch.jed   (use your chip's name)

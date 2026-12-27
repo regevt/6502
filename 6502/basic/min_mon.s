@@ -8,7 +8,11 @@ IRQ_vec     = VEC_SV+2        ; IRQ code vector ($0208)
 NMI_vec     = IRQ_vec + (NMI_CODE - IRQ_CODE) ; Dynamically offset NMI vector
 
 HAS_KEY_DATA = Ibuffe+1
-kb_buffer    = Ibuffe+2       ; single-byte buffer (comment about 256 bytes is stale)
+kb_buffer    = Ibuffe+2       ; the last key
+kb_state     = Ibuffe+3       ; ../boot/hardware/ps2.s
+kb_code      = Ibuffe+4
+kb_parity    = Ibuffe+5
+kb_flags     = Ibuffe+6
 
 PORT_INPUT  = %00000000
 PORT_OUTPUT = %11111111
@@ -43,22 +47,19 @@ VIA_PORTA_2 = $800f
 ; reset vector points here
 
 RES_vec
-      ; Configure VIA CA1 interrupt on positive edge
-      LDA #%00010000   ; CA1/CB1 positive edge
-      STA VIA_PCR
-
-      ; enable CA1 interrupt (write with bit7=1 to set bits)
-      ; bit7=1 (set), bit1=1 (CA1 interrupt enable) --> %10000010
-      LDA #%10010000
+      ; The keyboard: CA1 interrupts when its clock falls (../boot/hardware/ps2.s)
+      STZ VIA_PCR
+      LDA #%10000010
       STA VIA_IER
 
       ; Port directions
       LDA #PORT_INPUT
-      STA VIA_DDRB          ; Port B = input (keyboard)
+      STA VIA_DDRB          ; Port B = input (free)
       STA VIA_PORTB
       LDA #%00101000        ; SD card not selected (PA3), its data line high (PA5)
       STA VIA_PORTA
-      LDA #%11101111        ; Port A = outputs, but PA4 is where the SD card sends
+      LDA #%01101111        ; Port A = outputs, but the SD card sends on PA4 and
+                            ; the keyboard on PA7
       STA VIA_DDRA
 
       CLD                     ; clear decimal mode
@@ -70,6 +71,7 @@ RES_vec
       LDA #$00
       STA kb_buffer
       STA HAS_KEY_DATA
+      JSR kb_reset
 
       CLI                     ; Enable CPU interrupts (clear I flag)
 
@@ -195,7 +197,7 @@ first_copy
       STA   Ememh
       STA   Sstorh
       LDA   #JOB_START
-      JSR   FILE_CALL
+      JSR   file_call_keys
       CMP   #FILE_LOADED
       BEQ   first_loaded
       CMP   #FILE_GONE
@@ -268,7 +270,7 @@ file_end
       LDA   #0
       STA   FILE_NAME,Y
       PLA
-      JSR   FILE_CALL
+      JSR   file_call_keys
       CMP   #FILE_DONE
       BEQ   file_done
       CMP   #FILE_LOADED
@@ -299,6 +301,16 @@ file_ending
 file_no_switch
       .byte "SAVE and LOAD need the ROM switch",$0D,$0A,0
 
+; FILE_CALL has the interrupts off, so keys are missed.
+file_call_keys
+      JSR   FILE_CALL
+      PHP
+      PHA
+      JSR   kb_missed
+      PLA
+      PLP
+      RTS
+
 ; Copied to FILE_CALL: the ROM changes, so it can't run in it. Without the GAL
 ; of gal/romswitch.pld it doesn't change, and there's no JMP at BASIC_FILE.
 file_call_rom
@@ -317,7 +329,7 @@ file_call_back
       PLP
       RTS
 file_call_end
-      .assert FILE_CALL >= kb_buffer+1, error, "FILE_CALL is in BASIC's variables"
+      .assert FILE_CALL >= kb_flags+1, error, "FILE_CALL is in BASIC's variables"
       .assert FILE_CALL+file_call_end-file_call_rom <= $02C0, error, "FILE_CALL runs into the shell's bytes"
 
 ACIAin
@@ -384,6 +396,8 @@ LAB_prnib
       JSR   ACIAout
       RTS
 
+      .include "../boot/hardware/ps2.s"
+
 ; vector tables
 
 LAB_vec
@@ -394,51 +408,25 @@ LAB_vec
 
 ; EhBASIC IRQ support
 IRQ_CODE
-      pha
-      txa
-      pha
-      tya
-      pha
-      
-      ; 1. Notify EhBASIC software polling flag
-      LDA   IrqBase           
-      LSR                     
-      ORA   IrqBase           
-      STA   IrqBase           
-
-      ; ----- disable CA1/CB1 interrupt -----
-      LDA   #%00010000
-      STA   VIA_IER       ; clear CA1/CB1 interrupt enable
-      
-      NOP                      ; TEMP DEBUG: let keyboard data settle before sampling
-      NOP
-      ; NOP
-      ; NOP
-
-      LDA   #PORT_INPUT
-      STA   VIA_DDRB          ; Port B = input (keyboard)
-
-      LDA   VIA_PORTB
-      AND   #$7F              ; Mask 7-bit ASCII
+      PHA
+      PHX
+      JSR   kb_bit            ; one bit from the keyboard
+      BCS   @key
+      INX
+      BNE   @done             ; not a whole key yet
+      BRA   @flag             ; it wasn't the keyboard
+@key:
       STA   kb_buffer
-      
-      LDX   #$80
-      STX   HAS_KEY_DATA
-
-      ; ----- acknowledge/read IFR so VIA clears internal flags -----
-      LDA   #%00010000
-      STA   VIA_IFR
-    
-      ; ----- re-enable CA1/CB1 interrupt -----
-      LDA   #%10010000
-      STA   VIA_IER       ; set CA1/CB1 interrupt enable
-
-      pla
-      tay
-      pla
-      tax
-      pla
-
+      LDA   #$80
+      STA   HAS_KEY_DATA
+@flag:
+      LDA   IrqBase           ; Notify EhBASIC software polling flag
+      LSR
+      ORA   IrqBase
+      STA   IrqBase
+@done:
+      PLX
+      PLA
       RTI
 
 ; EhBASIC NMI support

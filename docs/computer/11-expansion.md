@@ -25,9 +25,9 @@ connects here.
 | 29 | A13 | | 30 | /IO5 (`$9400`) |
 | 31 | A14 | | 32 | /IO6 (`$9800`) |
 | 33 | A15 | | 34 | /IO7 (`$9C00`) |
-| 35 | PHI2 | | 36 | /RES |
+| 35 | PHI2 (printed **CLK**) | | 36 | /RES |
 | 37 | /NMI | | 38 | /IRQ |
-| 39 | R/W | | 40 | /RAMWE |
+| 39 | R/W (printed **/RW**) | | 40 | /RAMWE (printed **/RW2**) |
 
 All signals are 5 V logic. The /IO selects are active low and not
 qualified by PHI2. **/RAMWE** is low while PHI2 is high during every write
@@ -50,7 +50,9 @@ A14 = 0, A13 = 1) for 8 KB of RAM or ROM.
 
 ## The ROM switch
 
-One chip lets the shell's `basic` command change from the shell to BASIC. It is
+One chip lets the shell's `basic` command change from the shell to BASIC. It
+also makes the graphics card's
+[write strobe](../appendix/e-graphics-card-hardware.md#the-write-strobe). It is
 a GAL16V8, programmed with `6502/gal/romswitch.jed`:
 
 ```
@@ -64,11 +66,17 @@ Give the type printed on your chip after `-p`.
 | 1 | J1 pin 36, /RES |
 | 2 | J1 pin 34, /IO7 |
 | 3 | J1 pin 32, /IO6 |
-| 4 | J1 pin 40, /RAMWE |
-| 5–11 | Ground |
-| 12–17, 19 | Nothing |
+| 4 | J1 pin 40, /RAMWE (printed **/RW2**) |
+| 5 | J1 pin 24, /IO2 |
+| 6 | J1 pin 39, R/W (printed **/RW**) |
+| 7–11 | Ground |
+| 12–17 | Nothing |
 | 18 | ROM pin 1. Disconnect SW2 from it first |
+| 19 | The graphics card's level shifter, channel 9 (the write strobe) |
 | 20 | +5 V, with 100 nF to ground close to the chip |
+
+> **Note:** /RW and /RW2 are next to each other on J1. Don't swap them: with
+> pins 4 and 6 the wrong way round, the screen stays empty.
 
 | Do this | The computer uses |
 | --- | --- |

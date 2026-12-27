@@ -12,8 +12,8 @@
 
 Letters are small, `$61`–`$7A`, or capitals with Shift or Caps Lock,
 `$41`–`$5A`. Digits and punctuation give their
-ASCII codes. Function keys, the keypad, Home, End, Page Up and Page Down
-give no code.
+ASCII codes. The keypad gives its digits and signs. Function keys, Home,
+End, Page Up and Page Down give no code.
 
 ## Console control characters
 

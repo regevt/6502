@@ -52,7 +52,7 @@ If the count never starts, see [The program hangs at WAI](#the-program-hangs-at-
 
 ### `basic` starts the shell again
 
-- Check GAL pin 2 (/IO7) and pin 4 (/RAMWE), and that pin 18 goes to ROM pin 1.
+- Check GAL pin 2 (/IO7) and pin 4 (/RAMWE, printed /RW2), and that pin 18 goes to ROM pin 1.
 - SW2 must be disconnected from ROM pin 1.
 
 ### Serial: nothing, or junk
@@ -66,10 +66,18 @@ If the count never starts, see [The program hangs at WAI](#the-program-hangs-at-
 - No delay between characters: set 2 ms.
 - LF line ends: the monitor needs CR.
 
+### The keyboard does nothing, or types wrong characters
+
+- Use the serial terminal, and test the keyboard with `kbtest`
+  ([Testing it](../computer/09-keyboard.md#testing-it)).
+- The clock must be on J4 pin 3 (CA1) and the data on pin 12 (PA7), each with
+  a 4.7 kΩ resistor to +5 V.
+- An older ROM needs the older keyboard adapter: program the new one.
+
 ### A program hangs as soon as it enables an interrupt
 
-- The ROM's handler takes every interrupt as a key and never clears the
-  other source. Install a handler
+- The ROM's handler only knows the keyboard, and never clears the other
+  source. Install a handler
   ([Your own interrupt handler](../computer/05-monitor.md#your-own-interrupt-handler)),
   or use `SEI` and poll.
 

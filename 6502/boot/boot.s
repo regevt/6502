@@ -4,7 +4,7 @@
 ; backup/boot.s is the version that started in Wozmon.
 
 .export OUTCH, keyboard, ACIA_STATUS, ACIA_DATA, monitor
-.export VIA_PORTA, VIA_DDRA, VDP_BASE
+.export VIA_PORTA, VIA_PORTA_2, VIA_DDRA, VDP_BASE
 .exportzp HAS_KEY_DATA
 ; for the assembler's list of names (shell.s)
 .export RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, speaker_beep, acia_delay
@@ -40,31 +40,27 @@ PORT_OUTPUT = %11111111
 VDP_BASE  = $8800               ; Data Port     (A0 = 0)
 
 RESET:
-    ; Configure VIA CA1 interrupt on positive edge
-    LDA #%00010001   ; CA1/CB1 positive edge
-    STA VIA_PCR
-
-    ; enable CA1 interrupt (write with bit7=1 to set bits)
-    ; bit7=1 (set), bit1=1 (CA1 interrupt enable) --> %10000010
-    LDA #%10010010
+    ; The keyboard: CA1 interrupts when its clock falls (hardware/ps2.s)
+    STZ VIA_PCR
+    LDA #%10000010   ; bit 7: switch on, bit 1: CA1
     STA VIA_IER
 
     ; Port A
     lda #$01
-    sta VIA_DDRA                ; Set PA0 OUTPUT
+    sta VIA_DDRA                ; Set PA0 OUTPUT; PA7 is the keyboard
     lda #$00                    
     sta VIA_PORTA
 
     ; Port B
     LDA #PORT_INPUT
-    STA VIA_DDRB          ; Port B = input (keyboard)
+    STA VIA_DDRB          ; Port B = input (free)
     LDA #0
     STA VIA_PORTB
 
     lda #$00
-    sta kb_flags
     sta kb_wptr
     sta kb_rptr
+    jsr kb_reset
     ; JSR SHELL_NEWLINE
 
     LDA     #$1F            ; 8-N-1, 19200 baud.
@@ -350,42 +346,14 @@ video_console_palette:
 
 irq:
     pha
-    txa
-    pha
-    tya
-    pha
-
-    ; ----- disenable CA1/CB1 interrupt -----
-    LDA #%00010010
-    STA VIA_IER       ; clear CA1/CB1 interrupt enable
-
-    LDA #PORT_INPUT
-    STA VIA_DDRB          ; Port B = input (keyboard)
-
-    ; read key from port b
-    LDA VIA_PORTB
-    AND #$7F               ; Mask 7-bit ASCII
-    
+    phx
+    JSR kb_bit              ; one bit from the keyboard
+    BCC @done               ; not a whole key yet
     LDX kb_wptr
     STA kb_buffer, x
     INC kb_wptr
-
-    LDA #0
-    STA VIA_PORTB
-
-    ; ----- acknowledge/read IFR so VIA clears internal flags -----
-    ; LDA #0
-    LDA VIA_IFR
-    
-    ; ----- re-enable CA1/CB1 interrupt -----
-    LDA #%10010010
-    STA VIA_IER       ; set CA1/CB1 interrupt enable
-
-    ; restore registers
-    pla
-    tay
-    pla
-    tax
+@done:
+    plx
     pla
     RTI
 

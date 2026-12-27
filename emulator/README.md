@@ -2,8 +2,8 @@
 
 An Electron + TypeScript emulator for this computer: a WDC 65C02 with a
 configurable memory map, a W65C22 VIA, a W65C51 ACIA, the Pico VGA console
-on the data bus at $8800, and a PS/2 keyboard behind your ATmega328P
-PS/2-to-ASCII adapter (or raw set-2 scancodes, if configured).
+on the data bus at $8800, and a PS/2 keyboard on two VIA pins (or behind an
+ATmega328P PS/2-to-ASCII adapter, if configured).
 
 ## Install as an app
 
@@ -55,8 +55,8 @@ project root reloads the ROM and resets the machine.
 ## Using it
 
 - **VGA screen** (the Pico console): click it, then type. Keys become PS/2
-  scancodes, go through the emulated ASCII adapter, and reach your ROM's
-  keyboard IRQ handler. Ctrl+Shift+V types the clipboard as key presses.
+  scancodes, sent bit by bit on the keyboard's clock and data wires to your
+  ROM's keyboard IRQ handler. Ctrl+Shift+V types the clipboard as key presses.
 - **Serial tab**: everything the ACIA transmits, with 5,000 lines of
   scrollback. Click the console to type into the ACIA receiver; pasting works
   too. **Copy** (or Ctrl+Shift+C) copies the selection, or everything when
@@ -172,12 +172,16 @@ The fonts come from the firmware (CC BY-SA 4.0: The Ultimate Oldschool PC Font
 Pack by int10h.org, and Sweet16); see `src/emu/picoFonts.ts`.
 
 `keyboard` drives `dataPort` and pulses `interrupt` (`CA1`/`CB1`). On this
-PCB that's port B and CB1: the ROM sets PCR for a CB1 positive edge, reads
-`VIA_PORTB` in the IRQ handler and masks off PB7. If `enablePort`/`enableMask`
+PCB that's port A and CA1. If `enablePort`/`enableMask`
 are set, the port is only driven while that pin is asserted (this PCB has
 none). `mode` picks what arrives:
 
-- `"ascii"` (machine.json): the ATmega328P adapter. It decodes the scancodes
+- `"ps2"` (machine.json): the keyboard's own two wires. The clock goes to
+  `interrupt` and the data to the `dataPin` bit of `dataPort` (default bit 0).
+  Each scancode byte is 11 bits (start, 8 data, odd parity, stop) at 12.5 kHz,
+  one byte every `byteGapMicros`; a bit is valid while the clock is low. The ROM
+  does the decoding (`6502/boot/hardware/ps2.s`).
+- `"ascii"`: an ATmega328P adapter, for a ROM made for one (rising CB1 edge). It decodes the scancodes
   with its own tables and puts 7-bit ASCII on bits 0–6 (bit 7 low), then
   pulses the strobe once per character. There is no handshake: the byte stays on the pins
   until the next key. Shift, Caps Lock (letters only) and Ctrl (letters become
@@ -186,21 +190,19 @@ none). `mode` picks what arrives:
   Keys with no table entry (F-keys, keypad, Home…) send nothing. Scancode bytes
   reach the adapter every `byteGapMicros`, like a real PS/2 keyboard.
   `"upperCase": true` makes the adapter send capital letters only, whatever
-  Shift and Caps Lock say; a bank name does so only for that ROM (machine.json
-  has `"low"`: capitals for BASIC, small letters for the shell); Ctrl+letter still sends $01–$1A.
+  Shift and Caps Lock say; a bank name does so only for that ROM (`"low"`: capitals for BASIC, small letters for the shell); Ctrl+letter still sends $01–$1A.
 - `"scancode"` (the default when `mode` is left out): raw set-2 bytes (make,
   F0 break, E0 extended). The next byte waits until the CPU clears the
   interrupt flag, then `byteGapMicros`.
 
 Typed and pasted text (Type file…, Ctrl+Shift+V) waits `typeGapMicros`
-(default 30 ms) between characters. The adapter has no handshake and
+(default 30 ms) between characters. There is no handshake and
 `min_mon.s` keeps a single key, and each key costs the ROM about 6 ms in
 `ACIAdelay` (input and echo), so faster typing drops characters, on the real
 board too. Keys you press yourself aren't delayed.
 
 `serial` names the ACIA wired to the serial console. In the Serial tab,
-**Capitals** (on by default) sends letters typed or pasted there as capitals,
-like the keyboard adapter does.
+**Capitals** (on by default) sends letters typed or pasted there as capitals.
 
 ### SD card
 

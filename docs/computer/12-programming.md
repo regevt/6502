@@ -304,9 +304,9 @@ To add a module, add its source to `LIB_SOURCES` in
 | Zero page | `$00–$23`, `$30–$FF` | `ZEROPAGE` variables start at `$00`. The monitor's `$02` and `$24–$2C`, and the shell's `$10–$1D`, are free while your program runs, but they change at the prompt |
 | Zero page, never | `$2D–$2F` | Keyboard pointers: the keyboard interrupt changes them |
 | Stack | `$0100–$01FF` | Shared with the monitor |
-| Spare | `$0280–$02FD` | 126 bytes nothing else uses |
+| Spare | `$0280–$0296`, `$029A–$02FD` | 123 bytes nothing else uses while your program runs |
 | Monitor input line | `$0200–$027F` | Free while your program runs; the monitor uses it at the prompt |
-| Page 2, never | `$02FE–$02FF` | `irq_vector` |
+| Page 2, never | `$0297–$0299`, `$02FE–$02FF` | The keyboard interrupt changes them; `irq_vector` |
 | Page 3, never | `$0300–$03FF` | Keyboard buffer: the keyboard interrupt writes it |
 
 RAM starts random: give every variable its first value yourself.

@@ -21,9 +21,9 @@ The half-period of a square wave, in cycles, is `1,843,200 / (2 × f)`:
 tone:
         lda #%00000001
         tsb VIA_DDRA            ; PA0 output, other pins unchanged
-@cycle: lda VIA_PORTA
+@cycle: lda VIA_PORTA_2
         eor #%00000001          ; toggle PA0
-        sta VIA_PORTA
+        sta VIA_PORTA_2
         phx
 @wait:  dex                     ; 2 cycles
         bne @wait               ; 3 cycles

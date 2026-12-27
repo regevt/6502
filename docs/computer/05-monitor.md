@@ -300,9 +300,6 @@ about 10 seconds to open or save.
 > **Note:** the editor uses the memory from `$0400` to `$79FF`. A program or
 > data you loaded there is lost, so `save` it first.
 
-> **Note:** the real board's keyboard adapter must send `$1C` for ←. If ←
-> deletes a character instead of moving, its firmware still sends `$08`.
-
 ### Names and messages
 
 > **Note:** `rm` deletes at once, without asking. `save`, `mv` and `cp` replace a file
@@ -358,7 +355,7 @@ serial port and the screen.
 
 At reset the ROM:
 
-1. sets the VIA: CA1 and CB1 interrupts on rising edges, port B input, PA0
+1. sets the VIA: the keyboard's interrupt (CA1), port B input, PA0
    output (speaker);
 2. sets the ACIA to 19,200 baud, 8N1, no interrupts;
 3. resets the graphics card's display (below);
@@ -461,6 +458,7 @@ reset returns to the shell, with your program still in RAM.
 | `$2E` | `kb_rptr` | Keyboard buffer read index |
 | `$2F` | `kb_flags` | Keyboard flags |
 | `$0200–$027F` | `IN` | Input line |
+| `$0297–$0299` | `kb_state`… | The key code that is coming in |
 | `$02FE–$02FF` | `irq_vector` | IRQ handler address |
 | `$0300–$03FF` | `kb_buffer` | Keyboard ring buffer, 256 bytes |
 

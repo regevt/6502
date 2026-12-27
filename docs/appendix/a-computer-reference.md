@@ -34,8 +34,8 @@
 | --- | --- |
 | PA0 | Speaker |
 | PA2, PA3, PA4, PA5 | SD card CLK, /CS, MISO, MOSI |
-| PB0–PB6 | Keyboard ASCII |
-| CB1 | Keyboard strobe |
+| PA7 | Keyboard data |
+| CA1 | Keyboard clock |
 
 IFR/IER bits: 7 any/set-clear, 6 T1, 5 T2, 4 CB1, 3 CB2, 2 SR, 1 CA1, 0 CA2.
 

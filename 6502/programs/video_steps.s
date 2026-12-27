@@ -106,11 +106,11 @@ rowv        = $8F
 ; ---------------------------------------------------------------- program
 ; ---------------------------------------------------------------- program
 
-VIA_PORTB   = $8000
+VIA_PORTA   = $8001
 VIA_IFR     = $800D
 ACIA_DATA   = $8400
 ACIA_STATUS = $8401
-KEY_FLAGS   = $12               ; VIA IFR: CA1 | CB1 (the keyboard's strobe)
+KEY_FLAGS   = $02               ; VIA IFR: CA1 (the keyboard's clock)
 
 .segment "CODE"
 start:
@@ -358,14 +358,27 @@ wait_key:
 @w:     jsr key_pressed
         bcc @w
 key_done:
-        ; Let the rest of the key's bytes arrive, then drop them.
+        ; Let the rest of the key's bits arrive, and the key come up again:
+        ; until the keyboard is quiet for half a second. Then drop them.
+        lda #3
+        sta key_wait
         ldx #0
         ldy #0
 @d:     dex
         bne @d
+        lda VIA_IFR
+        and #KEY_FLAGS
+        bne key_more
         dey
         bne @d
+        dec key_wait
+        bne @d
         jmp key_flush
+key_more:
+        lda VIA_PORTA           ; (clears the flag)
+        bra key_done
+key_wait:
+        .byte 0
 
 ; Carry set if a key is waiting; it is read and acknowledged.
 key_pressed:
@@ -378,8 +391,7 @@ key_pressed:
         lda ACIA_DATA
         sec
         rts
-@via:   lda VIA_PORTB
-        stz VIA_PORTB
+@via:   lda VIA_PORTA
         lda #KEY_FLAGS
         sta VIA_IFR
         sec

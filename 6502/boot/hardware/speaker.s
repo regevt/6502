@@ -1,15 +1,15 @@
 
 speaker_beep:
     SEI
-    LDA VIA_PORTA
+    LDA VIA_PORTA_2
     ORA %00000001
-    STA VIA_PORTA
+    STA VIA_PORTA_2
 
     JSR SPK_DELAY
 
-    LDA VIA_PORTA
+    LDA VIA_PORTA_2
     AND %11111110
-    STA VIA_PORTA
+    STA VIA_PORTA_2
     CLI
     RTS
 

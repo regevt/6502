@@ -6,7 +6,7 @@
 | --- | --- |
 | 7–12 V DC power supply | Barrel jack |
 | VGA monitor, or a TV through SCART | Graphics card ([Connectors](../appendix/d-connectors.md)) |
-| PS/2 keyboard | Keyboard adapter |
+| PS/2 keyboard | J4, with two resistors ([The keyboard](09-keyboard.md#connecting-a-keyboard)) |
 | USB-to-serial adapter (optional) | J6 ([The serial port](08-serial.md#connecting-a-pc)) |
 
 The keyboard and the screen, and a terminal on the serial port, work at the

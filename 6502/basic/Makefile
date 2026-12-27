@@ -8,7 +8,7 @@ basic.bin: min_mon.o
 		-C $(CURDIR)/basic.cfg \
 		min_mon.o
 
-min_mon.o: min_mon.s basic.s
+min_mon.o: min_mon.s basic.s ../boot/hardware/ps2.s
 	ca65 --cpu 65C02 --feature labels_without_colons -l min_mon.lst -o min_mon.o $(CURDIR)/min_mon.s
 clean:
 	rm -f min_mon.o min_mon.lst basic.bin *.dbg

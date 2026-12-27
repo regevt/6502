@@ -1,17 +1,16 @@
-; kbtest -- try a PS/2 keyboard on two wires, without the keyboard adapter.
+; kbtest -- test the PS/2 keyboard's two wires.
 ;
-;   keyboard clock -> CB1 (J5 pin 3), and 4.7k to +5 V
-;   keyboard data  -> PB7 (J5 pin 12), and 4.7k to +5 V
+;   keyboard clock -> CA1 (J4 pin 3), and 4.7k to +5 V
+;   keyboard data  -> PA7 (J4 pin 12), and 4.7k to +5 V
 ;
-; Take the adapter's own wires off those two pins first. Type "kbtest" on the
-; serial terminal: the keyboard can't, now. Every key code is printed in hex,
-; with its key: 1C a when it goes down, F0 1C when it comes up. Q in the
+; Every key code is printed in hex, with its key: 1C a when it goes down,
+; F0 1C when it comes up. Type "kbtest" on the serial terminal. Q in the
 ; terminal stops, and says how many codes were right and wrong.
 ;
 ; Anything else that happens on the two wires is reported in brackets.
 
 .import OUTCH, PRBYTE, print_inline, irq_vector
-.import VIA_PORTB, VIA_DDRB, VIA_PCR, VIA_IFR, VIA_IER, ACIA_STATUS, ACIA_DATA
+.import VIA_PORTA, VIA_DDRA, VIA_PCR, VIA_IFR, VIA_IER, ACIA_STATUS, ACIA_DATA
 
 ; Zero page
 bits     = $30          ; how many bits of this code came
@@ -45,13 +44,14 @@ start:
         sta irq_vector+1
         lda VIA_PCR
         sta old_pcr
-        and #%11101111  ; CB1: when the clock falls
+        and #%11111110  ; CA1: when the clock falls
         sta VIA_PCR
-        lda #%01111111  ; only CB1 may interrupt
+        lda #%01111111  ; only CA1 may interrupt
         sta VIA_IER
-        lda #%10010000
+        lda #%10000010
         sta VIA_IER
-        stz VIA_DDRB
+        lda #%10000000  ; PA7 is an input
+        trb VIA_DDRA
         stz bits
         stz quiet
         stz ring_in
@@ -65,17 +65,17 @@ start:
         stz clocked
         stz moves
         stz slow
-        lda VIA_PORTB   ; forget what came before
+        lda VIA_PORTA   ; forget what came before
         and #$80
         sta level
         cli
 
         jsr print_inline
         .byte $0D, $0A, "kbtest 2. Press keys on the PS/2 keyboard. Q here stops.", $0D, $0A, 0
-        bit VIA_PORTB
+        bit VIA_PORTA
         bmi loop
         jsr print_inline
-        .byte "The data wire (PB7) is low: check it, and its 4.7k.", $0D, $0A, 0
+        .byte "The data wire (PA7) is low: check it, and its 4.7k.", $0D, $0A, 0
 
 loop:
         lda ACIA_STATUS ; a key in the terminal?
@@ -87,16 +87,16 @@ loop:
         bne no_stop
         jmp stop
 no_stop:
-        lda VIA_IFR     ; CB1's flag stays set? Then the interrupt, which
-        and #%00010000  ; clears it, doesn't get through
+        lda VIA_IFR     ; CA1's flag stays set? Then the interrupt, which
+        and #%00000010  ; clears it, doesn't get through
         beq irq_ok
         nop
         lda VIA_IFR
-        and #%00010000
+        and #%00000010
         beq irq_ok
-        lda VIA_PORTB
+        lda VIA_PORTA
         jsr print_inline
-        .byte "(CB1 moved, but there was no interrupt) ", 0
+        .byte "(CA1 moved, but there was no interrupt) ", 0
 irq_ok:
         lda clocked     ; no clock yet: look at the data wire, too, but only
         bne timer       ; now and then, as reading it can hide a clock pulse
@@ -104,7 +104,7 @@ irq_ok:
         bne timer
         lda moves       ; it moved last time, and still no clock?
         bne only_data
-        lda VIA_PORTB
+        lda VIA_PORTA
         and #$80
         cmp level
         beq timer
@@ -209,10 +209,10 @@ stop:
         sta irq_vector+1
         lda old_pcr
         sta VIA_PCR
-        lda VIA_PORTB
-        lda #%00010010
+        lda VIA_PORTA
+        lda #%00000010
         sta VIA_IFR
-        lda #%10010010
+        lda #%10000010
         sta VIA_IER
         cli
         jsr print_inline
@@ -242,7 +242,8 @@ counted:
 ; parity bit that makes the number of 1s odd, and a 1.
 bit_came:
         pha
-        lda VIA_PORTB   ; bit 7 = the data wire (and the interrupt is done)
+        lda VIA_PORTA   ; bit 7 = the data wire (and the interrupt is done)
+        and #$80
         phx
         stz quiet
         inc pulses
