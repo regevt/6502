@@ -5,7 +5,7 @@ graphics card for it, and a desktop emulator of both.
 
 | Folder | What |
 | --- | --- |
-| [`6502/`](6502) | The computer: Wozmon-style monitor and EhBASIC ROMs, programs, Python tools |
+| [`6502/`](6502) | The computer: shell with a Wozmon-style monitor, and EhBASIC ROMs, programs, Python tools |
 | [`graphics-card/`](graphics-card) | The Pico 2 firmware: VGA or SCART, tiles, sprites, copper |
 | [`emulator/`](emulator) | The emulator (Electron), graphics card included |
 | [`docs/`](docs) | The book, datasheets and the schematic |

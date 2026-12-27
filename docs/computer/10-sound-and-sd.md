@@ -51,7 +51,8 @@ driven bit by bit in software.
 SD cards are 3.3 V devices: the socket needs a regulator and level
 shifters, as on most SD card modules for microcontrollers.
 
-To read files from a program, use the SD card library
+To work with the files on a card, use the commands of
+[the shell](05-monitor.md#the-shell). To read or write files from a program, use the SD card library
 ([Printing a file from the SD card](12-programming.md#printing-a-file-from-the-sd-card)).
 Format the card FAT16.
 

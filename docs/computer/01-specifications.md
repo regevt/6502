@@ -6,11 +6,11 @@
 | --- | --- |
 | CPU | WDC W65C02S, 8-bit, 1.8432 MHz |
 | RAM | 32 KB, `$0000–$7FFF` |
-| ROM | 16 KB at `$C000–$FFFF`: one of two images in a 32 KB EEPROM, chosen by switch SW2 |
+| ROM | 16 KB at `$C000–$FFFF`: one of two images in a 32 KB EEPROM, chosen by the `basic` command or switch SW2 |
 | I/O | 8 KB at `$8000–$9FFF`: eight 1 KB slots, three in use |
 | Serial | W65C51N ACIA, 19,200 baud, 8N1, 5 V TTL levels |
 | Parallel I/O | W65C22S VIA: two 8-bit ports, two timers, shift register |
-| Keyboard | PS/2, through an ATmega328P PS/2-to-ASCII adapter; capitals only |
+| Keyboard | PS/2, through an ATmega328P PS/2-to-ASCII adapter |
 | Display | Graphics card: 80×30 text console at 640×480, or 320×240 graphics with 2 layers and 64 sprites; VGA or SCART RGB |
 | Sound | Speaker on a VIA pin, square waves only |
 | Storage | SD card socket on VIA port A (SPI by software) |

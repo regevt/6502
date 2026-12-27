@@ -85,7 +85,7 @@ export class AsciiAdapter {
   private ctrl = false;
 
   /** forceUpper: send capitals only, whatever Shift and Caps Lock say. */
-  constructor(private readonly forceUpper = false) {}
+  constructor(public forceUpper = false) {}
 
   reset(): void {
     this.extended = this.breakCode = this.leftShift = this.rightShift = this.capsLock = this.ctrl = false;
@@ -108,7 +108,7 @@ export class AsciiAdapter {
     if (code === 0x58) { this.capsLock = !this.capsLock; this.extended = false; return null; }
     if (this.extended) {
       this.extended = false;
-      const arrow = ({ 0x75: 0x0b, 0x72: 0x0a, 0x6b: 0x08, 0x74: 0x0c } as Record<number, number>)[code];
+      const arrow = ({ 0x75: 0x0b, 0x72: 0x0a, 0x6b: 0x1c, 0x74: 0x0c } as Record<number, number>)[code];
       return arrow ?? null;
     }
     if (code >= 128) return null;
@@ -150,9 +150,14 @@ export class Ps2Keyboard {
     this.timeoutCycles = Math.round((cfg.ackTimeoutMicros * clockHz) / 1e6);
     this.flag = cfg.interrupt === 'CA1' ? IRQ_CA1 : IRQ_CB1;
     this.enableMask = num(cfg.enableMask, 0);
-    this.adapter = cfg.mode === 'ascii' ? new AsciiAdapter(cfg.upperCase) : null;
+    this.adapter = cfg.mode === 'ascii' ? new AsciiAdapter(cfg.upperCase === true) : null;
     const drive = () => (this.enabled() ? this.current : 0xff);
     if (cfg.dataPort === 'A') via.inputA = drive; else via.inputB = drive;
+  }
+
+  /** The ROM switch is on this bank: with `upperCase` naming a bank, capitals only there. */
+  romBank(bank: string): void {
+    if (this.adapter && typeof this.cfg.upperCase === 'string') this.adapter.forceUpper = this.cfg.upperCase === bank;
   }
 
   private enabled(): boolean {

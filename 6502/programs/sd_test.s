@@ -10,8 +10,10 @@
 ;  The names it looks for are at the bottom, under "Names to look for":
 ;  change them to try other files on your card.
 ;
-;  WRITE_TEST = 1 also tries sd_write_single_block. It reads the last block
-;  of the root folder, writes it back unchanged and reads it again.
+;  WRITE_TEST = 1 also tries the routines that write. Step 10 reads the last
+;  block of the root folder, writes it back unchanged and reads it again.
+;  Step 11 makes, saves and deletes the file SDTEST.TMP in the top folder,
+;  and step 12 makes the folder SDTEST, which stays on the card.
 
 .ifndef WRITE_TEST
 WRITE_TEST = 0
@@ -23,10 +25,11 @@ WRITE_TEST = 0
 .import fat_mount, fat_fat_block, fat_root_block, fat_data_block, fat_spc
 .import dir_open_root, dir_open_entry, dir_next, fat_find
 .import file_open, file_read
+.import dir_make, file_create, file_save, file_delete, save_from, save_len
 .import fat_name, file_attr, file_cluster, file_size
 .import print_inline, print_str, print_dec32, print_io_text, print_io_buffer
 .import hex_print_byte, shell_newline
-.importzp SD_END, SD_ERR_NOT_FOUND, SD_ERR_WRITE
+.importzp SD_END, SD_ERR_NOT_FOUND, SD_ERR_WRITE, SD_ERR_EXISTS
 
 .segment "BSS"
 number: .res 4                    ; a number for print_dec32
@@ -132,7 +135,7 @@ main:
 
   ;----------------------------------------------------------------------------
   ; 6. fat_find + file_open + file_read + print_io_text: a file with an 8.3
-  ;    name. 7: the same with a long name.
+  ;    name. 7: the same with another file.
   ;----------------------------------------------------------------------------
   jsr print_inline
   .byte "6. print ", 0
@@ -145,12 +148,12 @@ main:
 
   jsr print_inline
   .byte "7. print ", 0
-  lda #<long_file
-  ldx #>long_file
+  lda #<second_file
+  ldx #>second_file
   jsr print_file
-  bcc @printed_long
+  bcc @printed_second
   jmp failed
-@printed_long:
+@printed_second:
 
   ;----------------------------------------------------------------------------
   ; 8. fat_find of a name that isn't there: carry set, A = SD_ERR_NOT_FOUND.
@@ -230,6 +233,10 @@ main:
   bcc @written
   jmp failed
 @written:
+  jsr write_files                 ; steps 11 and 12
+  bcc @files_written
+  jmp failed
+@files_written:
 .else
   jsr print_inline
   .byte "skipped (set WRITE_TEST = 1)", 0
@@ -399,6 +406,67 @@ write_test:
 @error:
   rts
 
+;------------------------------------------------------------------------------
+; write_files: make, fill and delete a file, then make a folder.
+; Out: carry clear = worked; carry set = failed (A = the error).
+;------------------------------------------------------------------------------
+write_files:
+  ; 11. file_create, file_save, file_delete: an empty file, filled with this
+  ;     program's first 1000 bytes, its size printed, deleted.
+  jsr print_inline
+  .byte $0D, $0A, "11. file_create, ", 0
+  jsr dir_open_root
+  lda #<temp_file
+  ldx #>temp_file
+  jsr file_create
+  bcc @made
+  rts
+@made:
+  jsr print_inline
+  .byte "file_save, ", 0
+  lda #<main
+  sta save_from
+  lda #>main
+  sta save_from + 1
+  lda #<1000
+  sta save_len
+  lda #>1000
+  sta save_len + 1
+  lda #<temp_file
+  ldx #>temp_file
+  jsr file_save
+  bcs @error
+  lda #<temp_file                 ; is it there, with that size?
+  ldx #>temp_file
+  jsr fat_find
+  bcs @error
+  lda #<file_size
+  ldx #>file_size
+  jsr print_dec32
+  jsr print_inline
+  .byte " bytes, file_delete: ", 0
+  jsr file_delete
+  bcs @error
+  jsr print_inline
+  .byte "done", $0D, $0A, "12. dir_make: ", 0
+
+  ; 12. dir_make: a folder. It's there already the second time.
+  lda #<temp_folder
+  ldx #>temp_folder
+  jsr dir_make
+  bcc @folder_made
+  cmp #SD_ERR_EXISTS
+  bne @bad
+@folder_made:
+  jsr print_inline
+  .byte "the folder is there", 0
+  clc
+  rts
+@bad:
+  sec
+@error:
+  rts
+
 .segment "BSS"
 saved_block: .res 512
 .segment "CODE"
@@ -410,7 +478,11 @@ saved_block: .res 512
 ; Names to look for (capitals and small letters count the same)
 ;------------------------------------------------------------------------------
 short_file:   .asciiz "waz.txt"
-long_file:    .asciiz "test file with a long name.txt"
+second_file:  .asciiz "readme.md"
 missing_file: .asciiz "nothere.txt"
 folder_name:  .asciiz "test"
 up_name:      .asciiz ".."
+.if WRITE_TEST
+temp_file:    .asciiz "sdtest.tmp"
+temp_folder:  .asciiz "sdtest"
+.endif

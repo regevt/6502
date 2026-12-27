@@ -80,10 +80,9 @@ project root reloads the ROM and resets the machine.
   until **Run** (to step from the first instruction).
 - **Reload**: resets the machine, then loads the last binary again, at the same
   address with the same PC choice, and its fresh symbols. With Set PC it lets
-  the ROM boot to the monitor prompt first, then starts the program as `R`
-  would. Rebuild, then Reload.
+  the ROM boot to the shell's prompt first, then starts the program. Rebuild, then Reload.
 - **Type file…** types a text file (such as a BASIC program saved as text) on the keyboard,
-  and **Send to serial…** sends it over the ACIA (for example, `waz.txt` into Wozmon).
+  and **Send to serial…** sends it over the ACIA (for example, `waz.txt` into Wozmon: type `mon` in the shell first).
 - Drag the side panel's left edge to resize it (double-click it for the default).
 - **VS Code**: the emulator is a debugger for VS Code (breakpoints in `.s`
   files, stepping by source line, registers, watch, memory). Install the
@@ -116,8 +115,8 @@ into `~/.vscode/extensions`; reload the VS Code window after changing it.
 | `port`, `host` | Where the emulator listens |
 | `emulator` | Shell command that starts the emulator when nothing listens on the port |
 
-`launch` starts the program the way the monitor's `R` does: on a fresh stack
-with `GETLINE` as the return address, so its `RTS` goes back to the prompt.
+`launch` starts the program on a fresh stack with `shell_return` as the return
+address, so its `RTS` goes back to the shell.
 
 ## machine.json
 
@@ -127,7 +126,7 @@ decoded in order and later regions win where they overlap.
 | Region type | Fields |
 | --- | --- |
 | `ram`  | `init`: `"random"` (power-up garbage, like real SRAM) or a fill byte |
-| `rom`  | `file` (relative to the config), `offset` into the file, or `banks` + `bank` for a bank switch |
+| `rom`  | `file` (relative to the config), `offset` into the file, or `banks` + `bank` for a bank switch, with `bankSelect` for addresses that switch it |
 | `via`  | `registerMask` (default `$0F`): partial decoding mirrors the registers |
 | `acia` | `registerMask` (default `$03`) |
 | `pico` | the Pico console's bus port: every write goes to the console; reads return `fill` (default `$FF`) |
@@ -183,11 +182,12 @@ none). `mode` picks what arrives:
   pulses the strobe once per character. There is no handshake: the byte stays on the pins
   until the next key. Shift, Caps Lock (letters only) and Ctrl (letters become
   $01–$1A, so Ctrl+C is $03) are handled in the adapter. Arrows send $0B up,
-  $0A down, $08 left, $0C right. Enter is $0D, Backspace $08, Esc $1B, Tab $09.
+  $0A down, $1C left, $0C right. Enter is $0D, Backspace $08, Esc $1B, Tab $09.
   Keys with no table entry (F-keys, keypad, Home…) send nothing. Scancode bytes
   reach the adapter every `byteGapMicros`, like a real PS/2 keyboard.
-  `"upperCase": true` (machine.json) makes the adapter send capital letters
-  only, whatever Shift and Caps Lock say; Ctrl+letter still sends $01–$1A.
+  `"upperCase": true` makes the adapter send capital letters only, whatever
+  Shift and Caps Lock say; a bank name does so only for that ROM (machine.json
+  has `"low"`: capitals for BASIC, small letters for the shell); Ctrl+letter still sends $01–$1A.
 - `"scancode"` (the default when `mode` is left out): raw set-2 bytes (make,
   F0 break, E0 extended). The next byte waits until the CPU clears the
   interrupt flag, then `byteGapMicros`.
@@ -247,7 +247,7 @@ pull-ups, level shifting or marginal clock timing.
 The board (based on https://github.com/mike42/6502-computer) has a 32 KB
 AT28C256 in a 16 KB window at $C000-$FFFF. Switch SW2 drives the EEPROM's A14
 (`ROMSEL`), choosing the low half (`basic.bin`, EhBASIC) or the high half
-(`boot.bin`, the Wozmon-style monitor). `rom.bin` is the two concatenated, so `machine.json` has:
+(`boot.bin`, the shell and the Wozmon-style monitor). `rom.bin` is the two concatenated, so `machine.json` has:
 
 ```json
 "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low",
@@ -256,6 +256,16 @@ AT28C256 in a 16 KB window at $C000-$FFFF. Switch SW2 drives the EEPROM's A14
 
 `banks` maps a name to an offset into the file and `bank` is the power-on
 position. `symbols` gives the debugger each bank's ld65 debug file (a single
-path works for an unbanked ROM); BASIC has none. In the app, the **ROM** selector in the toolbar flips the switch and
+path works for an unbanked ROM); BASIC has none.
+
+`bankSelect` is the GAL of `6502/gal/romswitch.pld`: when the 6502 writes to one
+of these addresses the bank changes at once, without a reset. A reset goes back
+to the bank chosen in the toolbar:
+
+```json
+"bankSelect": { "high": ["$9800", "$9BFF"], "low": ["$9C00", "$9FFF"] }
+```
+
+In the app, the **ROM** selector in the toolbar flips the switch and
 resets the CPU, as you would on the board. It stays where you put it when the
 ROM is rebuilt or the config reloaded.

@@ -11,9 +11,11 @@
 | `$8000–$83FF` | VIA (IO0) |
 | `$8400–$87FF` | ACIA (IO1) |
 | `$8800–$8BFF` | Graphics card (IO2) |
-| `$8C00–$9FFF` | Free: IO3–IO7 |
+| `$8C00–$97FF` | Free: IO3–IO5 |
+| `$9800` | ROM switch: a write selects the shell (IO6) |
+| `$9C00` | ROM switch: a write selects BASIC (IO7) |
 | `$A000–$BFFF` | Not decoded |
-| `$C000–$FFFF` | ROM: BASIC or monitor (SW2) |
+| `$C000–$FFFF` | ROM: BASIC or shell and monitor |
 
 ## VIA (`$8000`)
 
@@ -65,6 +67,29 @@ All write-only. Details: [Appendix B](b-graphics-reference.md).
 | `$FFFC` | RESET | `RESET` | `RES_vec` |
 | `$FFFE` | IRQ, BRK | `JMP (irq_vector)`; `irq_vector` = `irq` at reset | Code in page 2 (`$020D`) |
 
+## Shell
+
+| Command | Action |
+| --- | --- |
+| `ls`, `cd NAME`, `cd ..`, `cd` | List a folder; go into one, up, to the top |
+| `cat NAME` | Print a text file: Enter for the next page, q to stop |
+| `edit NAME` | Write or change a text file: Ctrl+S saves, Ctrl+Q quits, Ctrl+R runs a `.s` file |
+| `asm NAME.s` | Assemble a program: makes `NAME.prg` |
+| Tab key | Complete a command or a file name |
+| ↑ and ↓ | The last 4 commands |
+| `mkdir NAME`, `touch NAME`, `rm NAME` | Make a folder, make an empty file, delete a file |
+| `rmdir NAME` | Delete an empty folder |
+| `cp NAME NEW-NAME`, `cp NAME FOLDER` | Copy a file |
+| `mv NAME NEW-NAME`, `mv NAME FOLDER` | Rename a file or folder; move it |
+| `save NAME ADDRESS LENGTH` | Save memory to a file (numbers in hex) |
+| `load NAME [ADDRESS]` | Load a file into memory. Without an address: a `.prg` where it belongs, others at `$0400` |
+| `NAME` | Start `NAME.prg`, from this folder or from `bin` |
+| `run NAME [ADDRESS]`, `run` | Load a program and start it; start the last one again |
+| `echo TEXT` | Print text |
+| `help`, `help COMMAND` | List the commands; show how to use one |
+| `mon` | Start the monitor (`Q` goes back to the shell) |
+| `basic`, `basic NAME` | Start BASIC; the same, with a program loaded (`CALL 752` goes back to the shell) |
+
 ## Monitor
 
 | Input | Action |
@@ -76,20 +101,37 @@ All write-only. Details: [Appendix B](b-graphics-reference.md).
 | `: DD DD …` | Store after the last stored byte |
 | `AAAA R` | Run (`JMP`) |
 
-| Routine | Function |
-| --- | --- |
-| `ECHO` | Print A, CR as CR LF |
-| `OUTCH` | Print A |
-| `PRBYTE` | Print A as 2 hex digits |
-| `PRHEX` | Print low 4 bits of A as 1 hex digit |
-| `keyboard` | Take a key: `HAS_KEY_DATA` bit 7 set → A holds it |
-| `acia_delay` | Wait one serial byte |
-| `speaker_beep` | Beep |
-| `GETLINE` | Prompt (jump) |
+## ROM routines
+
+These addresses stay the same when the ROM changes. Call them with `JSR`.
+Those marked "jump" work from the monitor too: `FFCA R` starts the computer
+again.
+
+| Address | Routine | Function |
+| --- | --- | --- |
+| `$FFA0` | `OUTCH` | Print A |
+| `$FFA3` | `ECHO` | Print A, CR as CR LF |
+| `$FFA6` | `PRBYTE` | Print A as 2 hex digits |
+| `$FFA9` | `PRHEX` | Print low 4 bits of A as 1 hex digit |
+| `$FFAC` | `print_str` | Print the text at A/X, up to a 0 |
+| `$FFAF` | `print_inline` | Print the text after the `JSR`, up to a 0 |
+| `$FFB2` | `shell_newline` | Start a new line |
+| `$FFB5` | `get_char` | Wait for a key: A = the key |
+| `$FFB8` | `keyboard` | Take a key: `HAS_KEY_DATA` bit 7 set → A holds it |
+| `$FFBB` | `shell_return` | Shell prompt (jump) |
+| `$FFBE` | `GETLINE` | Monitor prompt (jump) |
+| `$FFC1` | `speaker_beep` | Beep |
+| `$FFC4` | `acia_delay` | Wait one serial byte |
+| `$FFC7` | `irq` | The ROM's interrupt handler (jump) |
+| `$FFCA` | `RESET` | Start the computer again (jump) |
+
+## Memory the ROM uses
 
 | Zero page and RAM | Use |
 | --- | --- |
 | `$02` | `HAS_KEY_DATA` |
+| `$10–$1D`, `$7A00–$7EDF` | Shell variables |
+| `$30–$7D`, `$0400–$79FF` | Used by `edit` and `asm`, otherwise free |
 | `$24–$2C` | Monitor variables |
 | `$2D–$2F` | Keyboard buffer pointers, flags |
 | `$0200–$027F` | Input line |

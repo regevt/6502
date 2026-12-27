@@ -63,8 +63,20 @@ def is_interersting_line(line: DebugLine) -> bool:
     return True
 
 
+# Names from the ROM's other files (the shell, the SD card and printing routines)
+# that programs may use. The rest stay out: programs link their own copy of
+# those routines from hardware.lib, and the names would clash.
+OTHER_NAMES = ["shell_return"]
+
+
 def filter_debug_symbols(lines: List[DebugLine]) -> List[DebugLine]:
-    interesting_lines = [x for x in lines if is_interersting_line(x)]
+    boot_modules = {x.values['id'] for x in lines
+                    if x.line_type == "mod" and x.values['name'] == "boot.o"}
+    boot_scopes = {x.values['id'] for x in lines
+                   if x.line_type == "scope" and x.values['mod'] in boot_modules}
+    interesting_lines = [x for x in lines if is_interersting_line(x)
+                         and x.values['type'] != "imp"
+                         and (x.values.get('scope') in boot_scopes or x.values['name'] in OTHER_NAMES)]
     return sorted(interesting_lines, key=lambda x: x.values['name'])
 
 
@@ -84,10 +96,15 @@ if __name__ == "__main__":
     with open(source_file) as f:
         all_defs = read_symbols_from_lines(f.readlines())
     filtered_defs = filter_debug_symbols(all_defs)
+    # Routines in the ROM's jump table (boot/shell.s): rom_NAME is the jump to NAME.
+    # Programs get its address, as it stays the same when the ROM changes.
+    jumps = {x.values['name'][4:]: x.values['val'] for x in all_defs
+             if is_interersting_line(x) and x.values['type'] == "lab"
+             and x.values['name'].startswith("rom_")}
     with open(dest_file, "w") as f:
         for symbol in filtered_defs:
             name = symbol.values['name']
-            val = symbol.values['val']
+            val = jumps.get(name, symbol.values['val'])
             if symbol.values['type'] == "lab":
                 f.write(f".export {name:32} := {val}\n")
             else:

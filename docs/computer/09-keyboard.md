@@ -23,7 +23,7 @@ The interrupt handler reads port B, which also clears the flag.
 
 | Key | Code |
 | --- | --- |
-| Letters | `$41`–`$5A` (`A`–`Z`): capitals only |
+| Letters | `$61`–`$7A` (`a`–`z`); with Shift or Caps Lock `$41`–`$5A` (`A`–`Z`) |
 | Digits, punctuation | ASCII |
 | Enter | `$0D` |
 | Backspace | `$08` |
@@ -32,12 +32,14 @@ The interrupt handler reads port B, which also clears the flag.
 | Ctrl+A – Ctrl+Z | `$01`–`$1A` |
 | ↑ | `$0B` |
 | ↓ | `$0A` |
-| ← | `$08` |
+| ← | `$1C` |
 | → | `$0C` |
 | Function keys, keypad, Home, End, … | No code |
 
-> **Note:** ↓ sends LF (`$0A`), which BASIC converts to Enter. ← is the
-> same code as Backspace.
+> **Note:** ↓ sends LF (`$0A`), which BASIC converts to Enter.
+
+> **Note:** the real board's keyboard adapter must send `$1C` for ←. If ←
+> deletes a character instead of moving, its firmware still sends `$08`.
 
 The full table is in [Character codes](../appendix/c-character-codes.md).
 

@@ -55,13 +55,11 @@ RES_vec
       ; Port directions
       LDA #PORT_INPUT
       STA VIA_DDRB          ; Port B = input (keyboard)
-      LDA #PORT_OUTPUT
-      STA VIA_DDRA          ; Default Port A = outputs (VGA data)
-
-      ; Ensure both shared-bus devices are disabled initially (avoid contention)
-      LDA #0
       STA VIA_PORTB
+      LDA #%00101000        ; SD card not selected (PA3), its data line high (PA5)
       STA VIA_PORTA
+      LDA #%11101111        ; Port A = outputs, but PA4 is where the SD card sends
+      STA VIA_DDRA
 
       CLD                     ; clear decimal mode
       LDX   #$FF              ; empty stack
@@ -173,6 +171,155 @@ DELAY_1
 DELAY_DONE
       RTS                     ; Delay done, return
 
+; The first time BASIC asks for a key (VEC_IN starts here): keep the top of RAM
+; for the shell's SD card code, which SAVE and LOAD use, and load the program
+; of the shell's "basic NAME".
+SHELL_RAM    = $7A00            ; the shell's variables start here (boot/boot.cfg)
+ACIAfirst
+      PHX
+      PHY
+      LDA   #<ACIAin
+      STA   VEC_IN
+      LDA   #>ACIAin
+      STA   VEC_IN+1
+      LDX   #file_call_end-file_call_rom-1
+first_copy
+      LDA   file_call_rom,X
+      STA   FILE_CALL,X
+      DEX
+      BPL   first_copy
+      LDA   #<SHELL_RAM         ; there are no strings yet
+      STA   Ememl
+      STA   Sstorl
+      LDA   #>SHELL_RAM
+      STA   Ememh
+      STA   Sstorh
+      LDA   #JOB_START
+      JSR   FILE_CALL
+      CMP   #FILE_LOADED
+      BEQ   first_loaded
+      CMP   #FILE_GONE
+      BEQ   first_gone
+      PLY
+      PLX
+      JMP   ACIAin
+first_gone
+      JMP   file_gone
+first_loaded
+      JMP   LAB_1319            ; set the program up; wait for a command
+
+; SAVE "NAME" and LOAD "NAME": files on the SD card. The work is done by
+; basic_file in the other half of the ROM (boot/shell.s). It gets the file's
+; name at FILE_NAME and the job in A, and prints what's wrong, if anything.
+JOB_SAVE     = 0
+JOB_LOAD     = 1
+JOB_START    = 2                ; load the program of the shell's "basic NAME"
+FILE_DONE    = 0                ; the answers
+FILE_LOADED  = 1
+FILE_FAILED  = 2
+FILE_GONE    = 3                ; failed, and the program in memory is damaged
+
+FILE_CALL    = $02A0            ; free RAM after the input buffer: the routine below
+FILE_NAME    = $02C4            ; 18 bytes: 13 of the name, ".BAS", 0
+BASIC_FILE   = $FFCD            ; the jump to basic_file in the shell's ROM
+
+SAVE_file
+      LDA   #JOB_SAVE
+      BRA   file_job
+LOAD_file
+      LDA   #JOB_LOAD
+file_job
+      PHA
+      LDA   #$40                ; room on the stack for the SD card code
+      JSR   LAB_1212
+      JSR   LAB_EVEX            ; the name: any string
+      JSR   LAB_EVST            ; A = its length, ut1_pl = where it is
+      TAX
+      BNE   file_named
+      JMP   LAB_SNER            ; "": syntax error
+file_named
+      CPX   #13                 ; more than 12 is too long for a file: 13 will do
+      BCC   file_length         ; to have it refused
+      LDX   #13
+file_length
+      LDY   #0
+file_copy
+      LDA   (ut1_pl),Y
+      STA   FILE_NAME,Y
+      INY
+      DEX
+      BNE   file_copy
+      TYA
+      TAX
+file_dot                        ; ".BAS" if there's no dot
+      LDA   FILE_NAME-1,X
+      CMP   #'.'
+      BEQ   file_end
+      DEX
+      BNE   file_dot
+file_bas
+      LDA   file_ending,X
+      STA   FILE_NAME,Y
+      INY
+      INX
+      CPX   #4
+      BNE   file_bas
+file_end
+      LDA   #0
+      STA   FILE_NAME,Y
+      PLA
+      JSR   FILE_CALL
+      CMP   #FILE_DONE
+      BEQ   file_done
+      CMP   #FILE_LOADED
+      BEQ   file_loaded
+      CMP   #FILE_GONE
+      BEQ   file_gone
+      CMP   #FILE_FAILED
+      BEQ   file_failed
+      LDA   #<file_no_switch
+      LDY   #>file_no_switch
+      JSR   LAB_18C3
+file_failed
+      JSR   LAB_1491            ; stop the program, if it's in one
+      JMP   LAB_1274            ; "Ready"
+file_done
+      RTS
+file_gone
+      JSR   LAB_1463            ; NEW
+      JMP   LAB_1274
+file_loaded
+      LDA   #<LAB_RMSG          ; "Ready"
+      LDY   #>LAB_RMSG
+      JSR   LAB_18C3
+      JMP   LAB_1319            ; set the program up; wait for a command
+
+file_ending
+      .byte ".BAS"
+file_no_switch
+      .byte "SAVE and LOAD need the ROM switch",$0D,$0A,0
+
+; Copied to FILE_CALL: the ROM changes, so it can't run in it. Without the GAL
+; of gal/romswitch.pld it doesn't change, and there's no JMP at BASIC_FILE.
+file_call_rom
+      PHP
+      SEI                       ; the keyboard's interrupt is BASIC's
+      STA   $9800               ; the shell's ROM
+      LDX   BASIC_FILE
+      CPX   #$4C
+      BEQ   file_call_go
+      LDA   #$FF
+      BRA   file_call_back
+file_call_go
+      JSR   BASIC_FILE
+file_call_back
+      STA   $9C00               ; BASIC's ROM
+      PLP
+      RTS
+file_call_end
+      .assert FILE_CALL >= kb_buffer+1, error, "FILE_CALL is in BASIC's variables"
+      .assert FILE_CALL+file_call_end-file_call_rom <= $02C0, error, "FILE_CALL runs into the shell's bytes"
+
 ACIAin
       CLI
       CLC
@@ -209,8 +356,6 @@ check_acia
 
 LAB_nobyw
       CLC
-no_load
-no_save
       RTS
 
 ; Print A as two hex digits, e.g. $0A -> prints "0A"
@@ -242,10 +387,10 @@ LAB_prnib
 ; vector tables
 
 LAB_vec
-      .word ACIAin            ; byte in from simulated ACIA / Keyboard
+      .word ACIAfirst         ; byte in from ACIA / Keyboard: ACIAin after the first time
       .word ACIAout           ; byte out to simulated ACIA
-      .word no_load           ; null load vector for EhBASIC
-      .word no_save           ; null save vector for EhBASIC
+      .word LOAD_file         ; load a program from the SD card
+      .word SAVE_file         ; save it
 
 ; EhBASIC IRQ support
 IRQ_CODE
@@ -307,6 +452,7 @@ NMI_CODE
       RTI
 
 END_CODE
+      .assert * <= BASIC_FILE, error, "BASIC runs into the byte FILE_CALL checks"
 
 ; system vectors
 

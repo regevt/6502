@@ -24,6 +24,12 @@ export interface RegionConfig {
   /** Bank selected at power-on (default: the first one in `banks`). */
   bank?: string;
   /**
+   * Bank name -> addresses that select it when the 6502 writes there, as [first,
+   * last] ({"low": ["$9C00", "$9FFF"]}): the GAL of 6502/gal/romswitch.pld. They
+   * must be outside the regions. A reset goes back to the switch's bank.
+   */
+  bankSelect?: Record<string, [Num, Num]>;
+  /**
    * For rom: ld65 debug file(s) with the ROM's symbols, for the debugger. A path,
    * or bank name -> path ({"high": "../6502/boot/boot.dbg"}). Relative to the config.
    */
@@ -85,8 +91,11 @@ export interface KeyboardConfig {
    * character, no handshake).
    */
   mode: 'scancode' | 'ascii';
-  /** ascii mode: the adapter sends capital letters only (Shift and Caps Lock don't matter). */
-  upperCase: boolean;
+  /**
+   * ascii mode: the adapter sends capital letters only (Shift and Caps Lock don't matter).
+   * A string: only while the ROM switch is on the bank of that name ("low": BASIC).
+   */
+  upperCase: boolean | string;
   /** Port the keyboard drives with the scancode. */
   dataPort: PortName;
   /** VIA control line pulsed for each scancode byte. */
@@ -203,6 +212,16 @@ export function parseConfig(text: string): MachineConfig {
       const names = typeof r.banks === 'object' && r.banks ? Object.keys(r.banks) : [];
       if (r.type !== 'rom' || names.length === 0) throw new Error(`config: "banks" on ${r.name ?? r.type} must be a non-empty object on a rom region`);
       if (r.bank !== undefined && !names.includes(r.bank)) throw new Error(`config: bank "${r.bank}" is not one of ${names.join(', ')}`);
+    }
+    if (r.bankSelect !== undefined) {
+      const names = r.banks ? Object.keys(r.banks) : [];
+      const all = typeof r.bankSelect === 'object' && r.bankSelect ? Object.entries(r.bankSelect) : [];
+      if (all.length === 0) throw new Error(`config: "bankSelect" on ${r.name ?? r.type} must be an object of bank name -> [first, last address]`);
+      for (const [bank, range] of all) {
+        if (!names.includes(bank)) throw new Error(`config: bankSelect "${bank}" is not one of its banks`);
+        if (!Array.isArray(range) || range.length !== 2 || num(range[0]) > num(range[1])) throw new Error(`config: bankSelect "${bank}" must be [first, last address]`);
+        if (cfg.regions.some(o => num(o.start) <= num(range[1]) && num(o.end) >= num(range[0]))) throw new Error(`config: bankSelect "${bank}" overlaps a region`);
+      }
     }
     if (r.symbols !== undefined && typeof r.symbols !== 'string' && (typeof r.symbols !== 'object' || !r.symbols))
       throw new Error(`config: "symbols" on ${r.name ?? r.type} must be a path or an object of bank name -> path`);

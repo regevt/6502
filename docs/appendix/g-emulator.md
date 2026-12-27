@@ -31,7 +31,7 @@ Machine Config…**).
 | --- | --- |
 | Screen | The graphics card. Click it and type: keys go through the emulated keyboard adapter |
 | Run, Pause, Step, Step over, Reset | CPU control. F5 run/pause, F10 step, F11 step over (a `JSR` runs its whole subroutine). The keys work when the screen isn't focused |
-| ROM | Switch SW2: BASIC (low) or monitor (high); changing it resets. Kept between runs |
+| ROM | What a reset starts: BASIC (low) or shell and monitor (high); changing it resets. Kept between runs. Follows the `basic` command |
 | Insert…, Eject | SD card image |
 | **Serial** tab | Terminal on the ACIA, with 5,000 lines of scrollback. **Copy** (Ctrl+Shift+C) copies the selection, or everything |
 | **Debugger** tab | Registers, disassembly, breakpoints, memory, VIA, ACIA and SD state, with symbols ([Debugging with symbols](#debugging-with-symbols)). Click a section heading to fold it: folded ones move to the bottom and the open ones share the height, the listings showing as many lines as fit |
@@ -90,7 +90,7 @@ Then run **Developer: Reload Window** in VS Code.
 
 | Configuration | Does |
 | --- | --- |
-| Debug asm program (this file) | Builds the programs (task **build program**), loads the `.bin` of the `.s` file edited last at `$0400`, and starts it as `0400 R` would: its `RTS` returns to the monitor. Stops at the first instruction. Starts the emulator if it isn't running |
+| Debug asm program (this file) | Builds the programs (task **build program**), loads the `.bin` of the `.s` file edited last at `$0400`, and starts it: its `RTS` returns to the shell. Stops at the first instruction. Starts the emulator if it isn't running |
 | Attach to the emulator | Debugs what the emulator runs now: the ROM, or a program started from the monitor |
 
 Open the program's `.s` file, click in the margin for a breakpoint, and press
@@ -104,7 +104,7 @@ program of the `.s` file edited last.
 | Step Over (F10) | To the next source line; a `JSR` runs to its end |
 | Step Into (F11) | To the next source line, into a `JSR`'s subroutine |
 | Step Out (Shift+F11) | To the instruction after the `JSR` that called the current routine |
-| Call stack | The routines that led here. The bottom one, **monitor**, is where the program returns |
+| Call stack | The routines that led here. The bottom one, **shell** or **monitor**, is where the program returns |
 | Variables › Registers | A, X and Y (hex, decimal and the ASCII character), SP, PC, P and the cycle count; double-click one to change it |
 | Watch, hover, Debug Console | A register (`a`, `x`, `sp`), a name or an address. See below |
 | **Memory** panel, below Variables and Watch | Memory as hex and text. See below |
@@ -156,11 +156,12 @@ connected, and VS Code follows them.
     { "type": "acia", "name": "acia",    "start": "$8400", "end": "$87FF" },
     { "type": "pico", "name": "display", "start": "$8800", "end": "$8BFF" },
     { "type": "rom",  "name": "rom",     "start": "$C000", "end": "$FFFF",
-      "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "low",
+      "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "high",
+      "bankSelect": { "high": ["$9800", "$9BFF"], "low": ["$9C00", "$9FFF"] },
       "symbols": { "high": "../6502/boot/boot.dbg" } }
   ],
   "vga":      { "region": "display", "videoChip": true, "output": "vga", "rgb333": true },
-  "keyboard": { "via": "via", "mode": "ascii", "upperCase": true, "dataPort": "B", "interrupt": "CB1" },
+  "keyboard": { "via": "via", "mode": "ascii", "upperCase": "low", "dataPort": "B", "interrupt": "CB1" },
   "sdcard":   { "via": "via", "port": "A", "cs": "%00001000", "clk": "%00000100",
                 "mosi": "%00100000", "miso": "%00010000", "image": "sd.img" },
   "serial":   { "acia": "acia", "charGapMicros": 600 }
@@ -173,9 +174,11 @@ connected, and VS Code follows them.
 | --- | --- |
 | `clockHz` | CPU clock: 1,843,200 |
 | `"init": "random"` | RAM starts with random contents, as real static RAM does |
+| `upperCase` | Letters sent as capitals: `true` always, `false` never, `"low"` only with the `low` ROM bank (BASIC) |
 | `videoChip` | `true`: the full graphics card. `false`: console only; writes to `$8801–$8803` become console text |
 | `output` | `"vga"`, `"tv50"` (the TV jumper), `"tv60"` (firmware built with `TV_60HZ`) |
 | `rgb333` | `true`: colours rounded to the card's 3-bit output. `false`: full 12-bit colours |
+| `bankSelect` | The ROM switch: writes to these addresses select the bank |
 | `symbols` | ROM debug file(s) for the debugger: a path, or bank name to path |
 | `charGapMicros` | Gap between characters for **Send to serial…** |
 | `typeGapMicros` | Gap between keys for **Type file…** (30 ms) |
@@ -195,6 +198,8 @@ shifter speed, marginal timing or supply noise.
 | Copper | Exact | Exact |
 
 ## SD card
+
+The [shell](../computer/05-monitor.md#the-shell) makes, saves and deletes files on this card.
 
 `sdcard` puts an SD card on VIA port A, backed by an image file. Blocks
 written by the CPU are saved to the file. To create an image:

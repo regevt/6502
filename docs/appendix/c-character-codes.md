@@ -6,11 +6,12 @@
 | --- | --- | --- | --- | --- |
 | Enter | `$0D` | | ↑ | `$0B` |
 | Backspace | `$08` | | ↓ | `$0A` |
-| Tab | `$09` | | ← | `$08` |
+| Tab | `$09` | | ← | `$1C` |
 | Esc | `$1B` | | → | `$0C` |
 | Space | `$20` | | Ctrl+A – Ctrl+Z | `$01`–`$1A` |
 
-Letters are always capitals, `$41`–`$5A`. Digits and punctuation give their
+Letters are small, `$61`–`$7A`, or capitals with Shift or Caps Lock,
+`$41`–`$5A`. Digits and punctuation give their
 ASCII codes. Function keys, the keypad, Home, End, Page Up and Page Down
 give no code.
 

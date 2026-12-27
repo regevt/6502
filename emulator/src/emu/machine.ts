@@ -42,6 +42,11 @@ export class Machine {
   onVgaByte: (b: number) => void = () => {};
   onSerialByte: (b: number) => void = () => {};
 
+  /** The 6502 or a reset changed a ROM bank. */
+  onBankChange: () => void = () => {};
+  /** Writes to these addresses select a ROM bank. */
+  private readonly bankSelects: { from: number; to: number; rom: Rom; bank: string }[] = [];
+
   private readonly map: Int16Array = new Int16Array(0x10000).fill(-1);
   private readonly mapBase = new Uint16Array(0x10000);
   private readonly tickers: Device[] = [];
@@ -79,7 +84,8 @@ export class Machine {
           };
           if (r.banks) {
             const banks = new Map(Object.entries(r.banks).map(([b, off]) => [b, slice(num(off))] as [string, Uint8Array]));
-            dev = new Rom(name, banks, r.bank);
+            const rom = dev = new Rom(name, banks, r.bank);
+            for (const [bank, [from, to]] of Object.entries(r.bankSelect ?? {})) this.bankSelects.push({ from: num(from), to: num(to), rom, bank });
           } else dev = new Rom(name, slice(num(r.offset, 0)));
           break;
         }
@@ -106,6 +112,7 @@ export class Machine {
       write: (a: number, v: number) => {
         const s = this.map[a];
         if (s >= 0) this.regions[s].device.write(a - this.mapBase[a], v);
+        else for (const b of this.bankSelects) if (a >= b.from && a <= b.to) this.showBank(b.rom, b.bank);
       },
     };
     this.cpu = new CPU65C02(bus);
@@ -147,6 +154,7 @@ export class Machine {
     if (config.keyboard) {
       const via = this.viaNamed(config.keyboard.via, 'keyboard');
       this.keyboard = new Ps2Keyboard(via, config.keyboard, clock);
+      for (const d of this.devices.values()) if (d instanceof Rom && d.banks.size > 1) this.keyboard.romBank(d.bank);
     }
 
     if (config.sdcard) {
@@ -177,6 +185,7 @@ export class Machine {
   }
 
   reset(): void {
+    for (const { rom } of this.bankSelects) this.showBank(rom, rom.home);
     for (const r of this.regions) r.device.reset?.();
     this.keyboard?.clear();
     this.cpu.reset();
@@ -246,6 +255,15 @@ export class Machine {
     const d = this.devices.get(region);
     if (!(d instanceof Rom)) throw new Error(`${region} is not a ROM`);
     d.selectBank(bank);
+    d.home = bank;
+    this.keyboard?.romBank(bank);
+  }
+
+  private showBank(rom: Rom, bank: string): void {
+    if (rom.bank === bank) return;
+    rom.selectBank(bank);
+    this.keyboard?.romBank(bank);
+    this.onBankChange();
   }
 
   /** Lets execution continue past a breakpoint the PC is sitting on. */

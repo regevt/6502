@@ -61,6 +61,7 @@ async function loadMachine(text: string, path: string): Promise<void> {
     }
     m.reset();
     m.onSerialByte = b => dap.serial(b);
+    m.onBankChange = () => { renderRomBanks(); loadRomSymbols(); }; // the "basic" command, and back
     machine = m;
     config = cfg;
     configPath = path;
@@ -967,10 +968,10 @@ function rememberBinary(path: string, addr: number, setPc: boolean): void {
   reload.title = `Reset, then load ${baseName(path)} again at $${hex4(addr)}${setPc ? ' and run it' : ''}`;
 }
 
-/** Run the ROM's reset code until it reaches the monitor's prompt (GETLINE). */
+/** Run the ROM's reset code until it reaches the shell's prompt (in an older ROM, the monitor's: GETLINE). */
 function runToMonitor(): void {
   const m = machine;
-  const prompt = symbols.lookup('GETLINE');
+  const prompt = symbols.lookup('shell_next_command') ?? symbols.lookup('GETLINE');
   if (!m || prompt === undefined) return;
   for (let cycles = 0; cycles < 20_000_000 && m.cpu.pc !== prompt; ) cycles += m.step();
 }
@@ -1016,15 +1017,15 @@ window.host.onMenu(action => {
 // ---------------------------------------------------------------- VS Code debugging
 
 /**
- * Get a loaded program going as the monitor's "addr R" would: the program's
- * RTS returns to the monitor's command line (GETLINE), on a fresh stack.
+ * Get a loaded program going: its RTS returns to the shell (in an older ROM,
+ * to the monitor's command line, GETLINE), on a fresh stack.
  */
 function startProgram(addr: number): void {
   const m = machine;
   if (!m) return;
   const c = m.cpu;
   c.waiting = false; c.interruptDepth = 0; c.d = 0;
-  const back = symbols.lookup('GETLINE');
+  const back = symbols.lookup('shell_return') ?? symbols.lookup('GETLINE');
   if (back !== undefined) {
     c.sp = 0xff;
     const r = (back - 1) & 0xffff;

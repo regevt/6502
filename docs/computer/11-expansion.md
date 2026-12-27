@@ -40,26 +40,63 @@ cycle, at any address.
 | IO3 | `$8C00–$8FFF` |
 | IO4 | `$9000–$93FF` |
 | IO5 | `$9400–$97FF` |
-| IO6 | `$9800–$9BFF` |
-| IO7 | `$9C00–$9FFF` |
+
+IO6 and IO7 (`$9800–$9FFF`) belong to [the ROM switch](#the-rom-switch).
 
 A device with a few registers decodes the low address lines and repeats
 through its slot. A device can also decode A10–A12 itself to take several
 slots. `$A000–$BFFF` is not decoded; a card can decode it (A15 = 1,
 A14 = 0, A13 = 1) for 8 KB of RAM or ROM.
 
+## The ROM switch
+
+One chip lets the shell's `basic` command change from the shell to BASIC. It is
+a GAL16V8, programmed with `6502/gal/romswitch.jed`:
+
+```
+minipro -p GAL16V8B -w 6502/gal/romswitch.jed
+```
+
+Give the type printed on your chip after `-p`.
+
+| GAL pin | Connect to |
+| --- | --- |
+| 1 | J1 pin 36, /RES |
+| 2 | J1 pin 34, /IO7 |
+| 3 | J1 pin 32, /IO6 |
+| 4 | J1 pin 40, /RAMWE |
+| 5–11 | Ground |
+| 12–17, 19 | Nothing |
+| 18 | ROM pin 1. Disconnect SW2 from it first |
+| 20 | +5 V, with 100 nF to ground close to the chip |
+
+| Do this | The computer uses |
+| --- | --- |
+| Reset | The shell |
+| Write any value to `$9800` | The shell |
+| Write any value to `$9C00` | BASIC |
+
+> **Note:** VIA pin PA4 is where the SD card sends its data. Don't make it an
+> output in your own programs while a card is in. A 1 kΩ resistor between the
+> card's MISO and PA4 protects both if one does.
+
 ## Adding a device
 
 ### Write-only device
 
-Latch the data bus at the end of a write to the slot:
+Store the data bus at the end of a write to the slot, when the data is
+valid. The strobe depends on the chip that holds the byte:
 
-```
-strobe (active high) = NOR(/IOn, /RAMWE)          one 74HC02 gate
-```
+| Chip | Strobe | Gate | Connect it to |
+| --- | --- | --- | --- |
+| 74HC573 | NOR(/IOn, /RAMWE): high during the write | 74HC02 | LE (pin 11) |
+| 74HC574 | OR(/IOn, /RAMWE): low during the write | 74HC32 | CLK (pin 11) |
 
-The strobe falls at the end of PHI2, when the data is valid. A 74HC574 or
-74HC573 clocked by it holds the byte. The graphics card uses
+> **Note:** the two strobes can't be swapped. A 74HC574 stores when its
+> clock rises. With the NOR strobe that is the start of the write, before
+> the data is valid.
+
+The graphics card uses
 `/IO2 low AND R/W low` and samples the bus itself
 ([Graphics card hardware](../appendix/e-graphics-card-hardware.md#the-write-strobe)).
 

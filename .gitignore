@@ -1,6 +1,7 @@
 # Generated files
 *.o
 *.bin
+*.prg
 *.dbg
 *.lst
 *.uf2

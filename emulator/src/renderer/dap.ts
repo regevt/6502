@@ -381,14 +381,15 @@ export class DebugAdapter {
     const m = this.host.machine();
     if (!m) return [];
     const frames: Record<string, unknown>[] = [this.frame(0, m.cpu.pc)];
+    const shell = this.host.symbols.lookup('shell_return');
     const monitor = this.host.symbols.lookup('GETLINE');
     let i = (m.cpu.sp + 1) & 0xff;
     while (i > 0 && i < 0xff && frames.length < 32) {
       const ret = ((m.peek(0x100 + i) | (m.peek(0x100 + i + 1) << 8)) + 1) & 0xffff;
       const call = (ret - 3) & 0xffff;
-      if (ret === monitor) {
-        // The monitor's command line, where a program started with "R" (or from VS Code) returns.
-        frames.push({ ...this.frame(frames.length, ret), name: 'monitor' });
+      if (ret === shell || ret === monitor) {
+        // Where a program returns: the shell (started from VS Code) or the monitor (started with "R").
+        frames.push({ ...this.frame(frames.length, ret), name: ret === shell ? 'shell' : 'monitor' });
         break;
       }
       if (m.peek(call) === 0x20 && this.host.symbols.describe(call, 4096) !== undefined) {

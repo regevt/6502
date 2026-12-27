@@ -46,8 +46,14 @@ If the count never starts, see [The program hangs at WAI](#the-program-hangs-at-
 
 ### No beep, no prompt
 
-- SW2 selects BASIC, or the EEPROM is not programmed.
+- ROM pin 1 is not connected to the ROM switch (GAL pin 18) or SW2, or the
+  EEPROM is not programmed.
 - No 5 V: check the supply (7–12 V) and SW1.
+
+### `basic` starts the shell again
+
+- Check GAL pin 2 (/IO7) and pin 4 (/RAMWE), and that pin 18 goes to ROM pin 1.
+- SW2 must be disconnected from ROM pin 1.
 
 ### Serial: nothing, or junk
 

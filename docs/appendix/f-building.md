@@ -8,13 +8,16 @@
 | `README.md` | Short introduction |
 | **`6502/`** | **The computer** |
 | `6502/Makefile` | Builds `rom.bin` and the programs, flashes the EEPROM |
-| `6502/rom.bin` | EEPROM image: BASIC, then the monitor (built) |
-| `6502/boot/` | Monitor ROM: `boot.s`, `boot.cfg`, `Makefile` |
-| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `speaker.s`, `keyboard.s` (in the ROM); `SD.s` (in the hardware library); `font.s`, the 8×8 font for the graphics programs |
-| `6502/boot/utils/` | Utilities in the hardware library: `console.s` (printing text and numbers) |
+| `6502/rom.bin` | EEPROM image: BASIC, then the shell and monitor (built) |
+| `6502/boot/` | Shell and monitor ROM: `boot.s` (reset, monitor, keyboard), `shell.s` (the shell), `boot.cfg`, `Makefile` |
+| `6502/boot/backup/` | The earlier `boot.s`, which starts in the monitor, and `shell.s` as a program. Not built |
+| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `speaker.s`, `keyboard.s` (in the ROM); `SD.s` (in the ROM and the hardware library); `font.s`, the 8×8 font for the graphics programs |
+| `6502/boot/utils/` | Utilities in the ROM and the hardware library: `console.s` (printing text and numbers) |
 | `6502/boot/generated/` | The ROM's symbols for programs, `rom_defs.s` and `rom_defs.o` (built) |
 | `6502/basic/` | BASIC ROM: `basic.s` (EhBASIC), `min_mon.s` (this machine's I/O), `basic.cfg`, `Makefile` |
 | `6502/programs/` | Programs loaded at `$0400`, `program.cfg`, `Makefile` |
+| `6502/programs/edit.s`, `asm.s` | The editor (loaded at `$6400`) and the assembler: copy `edit.prg` and `asm.prg` to the card's folder `bin` |
+| `6502/programs/help.txt` | What `help` and a command shows: copy it to the card's folder `bin` |
 | `6502/programs/program.s` | Shell from the mike42 project: `echo`, `hello`, `rx` (XMODEM), `irqtest`, `run`, `dump` |
 | `6502/programs/video_test.s` | Graphics card demonstration |
 | `6502/programs/video_steps.s` | Graphics card test, one feature at a time ([Troubleshooting](h-troubleshooting.md#video_steps)) |
@@ -61,13 +64,13 @@ Run from the top of the repository:
 | Target | Builds |
 | --- | --- |
 | `make` | `6502/rom.bin` |
-| `make programs` | `6502/programs/*.bin`, after the ROM (the programs link against its symbols) |
+| `make programs` | `6502/programs/*.bin`, and `*.prg` for the SD card, after the ROM (the programs link against its symbols) |
 | `make build` | ROM, programs, then `waz.py` for the default program |
 | `make flashrom` | Writes `rom.bin` to the EEPROM |
 | `make venv` | Creates the Python environment in `6502/tools/` (Pillow, pyperclip) |
 | `make run.python` | Runs `waz.py` in that environment, creating it first if needed |
 | `make clean` | Removes all build output |
-| `make clean.build` | Removes intermediate files, keeps the `.bin` files |
+| `make clean.build` | Removes intermediate files, keeps the `.bin` and `.prg` files |
 | `make emu` | Builds the ROM and starts the emulator |
 | `make emu.deb` | Builds the emulator's installable package |
 | `make vscode-debug` | Installs the VS Code debugger extension ([Debugging in VS Code](g-emulator.md#debugging-in-vs-code)) |
@@ -82,17 +85,22 @@ rom.bin = basic/basic.bin (16 KB) + boot/boot.bin (16 KB)    = 32 KB
 | Image | Source | Linker config |
 | --- | --- | --- |
 | `6502/basic/basic.bin` | `basic.s`, `min_mon.s` | `basic.cfg` |
-| `6502/boot/boot.bin` | `boot.s`, `hardware/*.s` | `boot.cfg` |
+| `6502/boot/boot.bin` | `boot.s`, `shell.s`, `hardware/*.s`, `utils/console.s` | `boot.cfg` |
 
 Each config places `CODE` at `$C000` and `VECTORS` at `$FFFA`, and pads the
 image to 16 KB. Building the monitor also writes
 `6502/boot/generated/rom_defs.s` (with `6502/tools/generate_rom_defs.py`, from the
-debug file): an `.export` for every monitor label, used by programs
+debug file): an `.export` for every label in `boot.s`, and `shell_return`, used by programs
 ([Calling the ROM](../computer/12-programming.md#calling-the-rom)).
 
 > **Note:** each image must keep its vectors in its last six bytes.
 
-> **Note:** rebuild programs after changing `boot.s`: the routines move.
+The routines programs use have a jump at a fixed address, `$FFA0` and up
+([list](a-computer-reference.md#rom-routines)). To add one, put a `JUMP` line at the
+end of the list in `shell.s`.
+
+> **Note:** never move the list or change its order: programs already on a card
+> would stop working.
 
 ## Flashing the EEPROM
 

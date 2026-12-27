@@ -1,0 +1,134 @@
+This is what "help NAME" shows. The text for a command comes after a line
+with = and its name, in small letters. You can change it, and add your own.
+=echo
+echo    Print text
+
+  echo TEXT
+=ls
+ls      List the files in this folder
+
+  ls
+
+Shows each file's name and size.
+=cd
+cd      Go to another folder
+
+  cd NAME    go into the folder NAME
+  cd ..      go up one folder
+  cd         go to the top folder
+=mkdir
+mkdir   Make a folder
+
+  mkdir NAME
+
+NAME: up to 8 letters, a dot and 3 more.
+=touch
+touch   Make an empty file
+
+  touch NAME
+
+NAME: up to 8 letters, a dot and 3 more.
+=rm
+rm      Delete a file
+
+  rm NAME
+
+Deletes at once and can't be undone. For a folder, use rmdir.
+=save
+save    Save memory to a file
+
+  save NAME ADDRESS LENGTH
+
+The numbers are in hex. To save 256 bytes from 0400:
+  save game.prg 0400 100
+A .prg file starts with its address, so load and run know it.
+Replaces a file that has the same name.
+=mon
+mon     Start the monitor, to see and change memory
+
+  mon
+
+  0400.040F      show memory
+  0400: A9 41    change it
+  0400 R         run it
+  Q              back to the shell
+Use capitals.
+=load
+load    Load a file into memory
+
+  load NAME            load a .prg where it belongs, others at 0400
+  load NAME ADDRESS    load it at ADDRESS (hex)
+
+Use memory from 0400 to 79FF. Then type run to start it.
+=run
+run     Load a program and start it
+
+  run NAME            load it, like load, and start it
+  run NAME ADDRESS    load it at ADDRESS (hex) and start it
+  run                 start the last one loaded again
+
+For a .prg here or in the folder bin, its name is enough: hello
+=help
+help    Show how to use a command
+
+  help            list the commands
+  help COMMAND    show how to use COMMAND
+=cat
+cat     Print a text file
+
+  cat NAME
+
+Long files stop after each page: Enter shows the next one, q stops.
+=edit
+edit    Write or change a text file
+
+  edit NAME
+
+  Ctrl+U, Ctrl+D    page up, page down
+  Ctrl+A, Ctrl+E    start, end of the line
+  Ctrl+R            save, assemble and run a .s file
+  Ctrl+N            find the next one
+The other keys are at the bottom of the editor's screen.
+A loaded program is lost.
+=asm
+asm     Assemble a program
+
+  asm NAME
+
+asm hello.s makes hello.prg. Then type: run hello.prg
+A loaded program is lost.
+=mv
+mv      Move or rename a file or folder
+
+  mv NAME NEW-NAME    rename it
+  mv NAME FOLDER      move it into FOLDER
+  mv NAME ..          move it up one folder
+  mv NAME /           move it to the top folder
+
+Paths work too: mv games/a.prg old/b.prg
+Replaces a file that has the same name.
+=cp
+cp      Copy a file
+
+  cp NAME NEW-NAME    make a copy with another name
+  cp NAME FOLDER      make a copy in FOLDER
+  cp NAME /           make a copy in the top folder
+
+Paths work too: cp games/a.prg old/b.prg
+Replaces a file that has the same name. Files only.
+=rmdir
+rmdir   Delete an empty folder
+
+  rmdir NAME
+
+If there are files in it, delete them with rm first.
+=basic
+basic   Start BASIC, or load a BASIC program
+
+  basic
+  basic game      Start with game.bas loaded. Type RUN to run it
+
+In BASIC:
+  SAVE "GAME"     Save your program as game.bas
+  LOAD "GAME"     Load it again
+  CALL 752        Come back here (or press reset). Save first!

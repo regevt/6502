@@ -13,6 +13,7 @@
 
     { "type": "rom",  "name": "rom",     "start": "$C000", "end": "$FFFF",
       "file": "../6502/rom.bin", "banks": { "low": "$0000", "high": "$4000" }, "bank": "high",
+      "bankSelect": { "high": ["$9800", "$9BFF"], "low": ["$9C00", "$9FFF"] },
       "symbols": { "high": "../6502/boot/boot.dbg" } }
   ],
 
@@ -30,7 +31,7 @@
   "keyboard": {
     "via": "via",
     "mode": "ascii",
-    "upperCase": true,
+    "upperCase": "low",
     "dataPort": "B",
     "interrupt": "CB1",
     "extendedPrefix": true,

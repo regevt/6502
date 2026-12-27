@@ -105,6 +105,8 @@ print_string:
   jsr OUTCH
   iny
   bne @next
+  inc string_ptr + 1              ; more than 256 characters
+  bra @next
 @done:
   rts
 

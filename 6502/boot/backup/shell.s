@@ -5,7 +5,7 @@
 .import io_buffer, io_block_id, sd_is_sdhc
 .import fat_mount, fat_fat_block, fat_root_block, fat_data_block, fat_spc
 .import dir_open_root, dir_open_entry, dir_next, fat_find
-.import file_open, file_read
+.import file_open, file_read, dir_open
 .import fat_name, file_attr, file_cluster, file_size
 .import print_inline, print_str, print_dec32, print_io_text, print_io_buffer
 .import hex_print_byte, shell_newline
@@ -22,6 +22,7 @@ shell_cmd_id: .res 1
 shell_cmd_tmp: .res 1
 shell_buffer_used: .res 1
 shell_buffer: .res 64
+cwd: .res 2                 ; first cluster of the current folder
 
 .code
 
@@ -49,7 +50,8 @@ reset:
     bcc @mounted
     jmp failed
 @mounted:
-
+    stz cwd
+    stz cwd + 1
 
 shell_next_command:
   lda #0
@@ -150,7 +152,6 @@ shell_command_test:
   jmp (built_in_main, X) ; jump to this main method
 
 shell_not_found: .asciiz "Command not found"
-shell_welcome: .asciiz "65C02 Computer Ready"
 shell_prompt: .asciiz "# "
 
 sys_exit:  ; Jump here to hand control back to shell
@@ -162,15 +163,16 @@ sys_exit:  ; Jump here to hand control back to shell
 ;
 ; Built-in command table
 ;
-built_in_count: .byte 1
+built_in_count: .byte 3
 built_in_cmd_offsets:
 .byte 0
+.byte 5
+.byte 8
 
 built_in_cmd:
-.asciiz "ECHO"
-; .asciiz "LS"
-; .asciiz "CD"
-; .asciiz "DIR"
+.asciiz "echo"
+.asciiz "ls"
+.asciiz "cd"
 ; .asciiz "MKDIR"
 ; .asciiz "CAT"
 ; .asciiz "LOAD"
@@ -179,6 +181,8 @@ built_in_cmd:
 
 built_in_main:
 .word shell_echo_main
+.word shell_ls_main
+.word change_directory
 
 ; -------- commands -------
 
@@ -196,6 +200,12 @@ shell_echo_main:
   jsr shell_newline
   lda #0
   jmp sys_exit
+
+shell_ls_main:
+    lda cwd
+    ldx cwd + 1
+    jsr dir_open            ; from its start, every time
+    jmp list_folder
 
 list_folder:
     jsr dir_next
@@ -223,8 +233,42 @@ list_folder:
     bne @error
     clc
 @error:
-    rts
+  jsr shell_newline
+  lda #0
+  jmp sys_exit
 
+
+change_directory:
+    ldx shell_buffer_used
+    stz shell_buffer, x     ; end the name with a 0
+    cpx #4                  ; "cd" with no name: back to the top
+    bcc @top
+    lda cwd
+    ldx cwd + 1
+    jsr dir_open            ; look in the current folder
+    lda #<(shell_buffer + 3)
+    ldx #>(shell_buffer + 3)
+    jsr fat_find            ; the name after "cd "
+    bcs @bad
+    lda file_attr
+    and #$10
+    beq @bad                ; it's a file
+    lda file_cluster
+    sta cwd
+    lda file_cluster + 1
+    sta cwd + 1
+    jsr shell_newline
+    jmp sys_exit
+@top:
+    stz cwd
+    stz cwd + 1
+    jsr shell_newline
+    jmp sys_exit
+@bad:
+    jsr print_inline
+    .byte "No such folder", $0D, $0A, 0
+    jsr shell_newline
+    jmp sys_exit
 
 failed:
     pha

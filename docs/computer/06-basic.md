@@ -1,17 +1,69 @@
 # 6. BASIC
 
-The BASIC ROM (SW2 low) is Lee Davison's **Enhanced BASIC 2.22p5**
+Type `basic` in the shell to start it. BASIC is Lee Davison's **Enhanced BASIC 2.22p5**
 (EhBASIC): a Microsoft-style BASIC with floating point, strings and arrays.
 The language is described in the
 [EhBASIC manual](../datasheets/EhBASIC-manual.pdf). This chapter covers
 this machine. The machine-specific code is `6502/basic/min_mon.s`.
+
+## Saving your programs
+
+Your programs are kept on the SD card. Type in this one:
+
+```basic
+10 PRINT "HELLO"
+20 GOTO 10
+```
+
+To save it, give it a name of up to 8 letters:
+
+```basic
+SAVE "HELLO"
+```
+
+`Ready` means it is on the card, as `HELLO.BAS`. Now clear the memory, and get
+the program back:
+
+```basic
+NEW
+LOAD "HELLO"
+LIST
+```
+
+| Type | To |
+| --- | --- |
+| `SAVE "HELLO"` | Save the program. If there is a `HELLO.BAS` already, it is replaced |
+| `LOAD "HELLO"` | Load it. The program in memory is replaced |
+
+The files go in the folder you were in when you typed `basic`. In the shell,
+`basic hello` starts BASIC with the program loaded: type `RUN` to run it.
+
+> **Note:** `cat` and `edit` can't show these files: use `LIST` in BASIC.
+
+| BASIC says | Do this |
+| --- | --- |
+| `No SD card` | Insert the card, then type the command again. Your program is still there |
+| `No such file or folder` | Check the name, and the folder, with `ls` in the shell |
+| `There's no program to save` | Type a program in, or load one, first |
+| `Names are up to 8 letters, a dot and 3 more` | Use a shorter name |
+| `That's not a BASIC program` | `LOAD` only takes files that `SAVE` made |
+| `That program is damaged` | The file is broken. Memory is now empty |
+| `The file's folder isn't on this card…` | Put the first card back, or go back to the shell and start BASIC again |
+
+## Going back to the shell
+
+```basic
+CALL 752
+```
+
+Or press reset. Either way the program in memory is gone, so save it first.
 
 ## Reset
 
 At reset BASIC:
 
 1. sets the VIA: CB1 interrupt on a rising edge, port B input, port A
-   output;
+   output, except PA4 (the SD card's data);
 2. sets the stack pointer and clears decimal mode;
 3. sets the ACIA to 19,200 baud, 8N1, no interrupts;
 4. resets the graphics card's display, as the monitor does
@@ -19,6 +71,9 @@ At reset BASIC:
 5. enables interrupts;
 6. copies its I/O vectors and interrupt code to page 2;
 7. starts BASIC, which sizes RAM itself and prints the free bytes.
+
+> **Note:** BASIC says `31999 Bytes free`, but `SAVE` and `LOAD` need 1.5 KB of
+> that. `PRINT FRE(0)` shows what is left: about 30,400 bytes.
 
 ## Input and output
 
@@ -47,7 +102,10 @@ At reset BASIC:
 | `$024D–$0294` | Input line |
 | `$0295` | Key flag: bit 7 set when a key is waiting |
 | `$0296` | Waiting key |
-| `$0300–$7FFF` | Program, variables, arrays, strings |
+| `$02A0–$02D5` | `SAVE` and `LOAD` |
+| `$02F0–$02FD` | `CALL 752` |
+| `$0300–$79FF` | Program, variables, arrays, strings |
+| `$7A00–$7FFF` | `SAVE` and `LOAD` |
 
 ## Hardware access
 
@@ -104,8 +162,8 @@ A buzz on the speaker (PA0):
 ### Machine code
 
 Place a routine where BASIC does not use it: lower the top of BASIC's
-memory, or load it at a fixed address with the monitor first, then switch
-SW2 to BASIC and press reset (RAM is kept). Run it with `CALL`.
+memory, or load it at a fixed address in the shell first, then type `basic`
+(RAM is kept). Run it with `CALL`.
 
 ## Interrupts
 

@@ -27,13 +27,16 @@ export class Ram implements Device {
 export class Rom implements Device {
   readonly banks: Map<string, Uint8Array>;
   bank: string;
+  /** The bank a reset selects: where the switch is. */
+  home: string;
   data: Uint8Array;
   constructor(readonly name: string, banks: Uint8Array | Map<string, Uint8Array>, bank?: string) {
     this.banks = banks instanceof Map ? banks : new Map([['', banks]]);
     this.bank = bank ?? this.banks.keys().next().value!;
+    this.home = this.bank;
     this.data = this.banks.get(this.bank)!;
   }
-  /** Flip the switch: the other bank appears immediately, as on the real board. */
+  /** The other bank appears immediately, as on the real board. */
   selectBank(bank: string): void {
     const d = this.banks.get(bank);
     if (!d) throw new Error(`ROM ${this.name} has no bank "${bank}"`);

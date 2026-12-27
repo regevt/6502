@@ -1,15 +1,20 @@
 .setcpu "65C02"
-; Boot ROM for 6502 computer. Provides shell which can access test programs.
+; Boot ROM for 6502 computer: the reset code, Wozmon and the keyboard handler.
+; Reset ends in the shell (shell.s); its "mon" command starts Wozmon.
+; backup/boot.s is the version that started in Wozmon.
+
+.export OUTCH, keyboard, ACIA_STATUS, ACIA_DATA, monitor
+.export VIA_PORTA, VIA_DDRA, VDP_BASE
+.exportzp HAS_KEY_DATA
+; for the assembler's list of names (shell.s)
+.export RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, speaker_beep, acia_delay
+.export ACIA_COMMAND, ACIA_CONTROL, VIA_PORTB, VIA_DDRB, VIA_SR, VIA_ACR, VIA_PCR
+.export VIA_IFR, VIA_IER, VIA_T1C_L, VIA_T1C_H, VIA_T1L_L, VIA_T1L_H, VIA_T2C_L, VIA_T2C_H
+.import shell_start, shell_return
 
 .include "hardware/acia.s"
 .include "hardware/via.s"
 .include "hardware/speaker.s"
-
-.segment "BSS"
-shell_cmd_id: .res 1
-shell_cmd_tmp: .res 1
-shell_buffer_used: .res 1
-shell_buffer: .res 64
 
 .segment "CODE"
 
@@ -81,7 +86,9 @@ RESET:
     CLI
 
     JSR     speaker_beep
+    JMP     shell_start
 
+monitor:                    ; Wozmon
     STZ     ATSOL           ; Cursor not known to be at a line start.
     LDA     #$1B            ; Begin with escape.
 NOTCR:
@@ -139,6 +146,9 @@ NEXTITEM:
                 BEQ     SETSTOR        ; Yes, set STOR mode.
                 CMP     #$52           ; "R"?
                 BEQ     RUN            ; Yes, run user program.
+                AND     #$DF           ; Small letters, too.
+                CMP     #$51           ; "Q"?
+                BEQ     QUIT           ; Yes, back to the shell.
                 STX     L              ; $00 -> L.
                 STX     H              ;    and H.
                 STY     YSAV           ; Save Y for comparison
@@ -184,6 +194,7 @@ TONEXTITEM:     JMP     NEXTITEM       ; Get next command item.
 RUN:
                 JSR     RUNPROG        ; Call the program at the XAM index: its RTS
                 JMP     GETLINE        ;  comes back here, to a new command line.
+QUIT:           JMP     shell_return
 RUNPROG:        JMP     (XAML)         ; (No JSR (addr) on the 65C02: JSR here, then JMP.)
 
 NOTSTOR:
@@ -387,6 +398,7 @@ irq_entry:
 test_string: .BYTE $0D,$0A,"6502: ",$00
 
 .include "hardware/keyboard.s"
+.exportzp kb_wptr, kb_rptr         ; for shell.s
 
 .segment "VECTORS"
     .word   nmi             ; NMI vector
