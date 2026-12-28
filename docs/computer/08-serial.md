@@ -84,9 +84,9 @@ one arrives is lost, and status bit 2 is set.
 ## Interrupts
 
 With command bit 1 = 0, the ACIA interrupts on each received byte. Its IRQ
-output goes to J3, which joins it to /IRQ or /NMI
+output goes to J3, where a jumper joins it to /NMI
 ([The IRQ line](04-cpu.md#the-irq-line)). The ROMs poll the ACIA and do not
-use its interrupt; their handlers would take it as a key.
+use its interrupt.
 
 ## Connecting a PC
 

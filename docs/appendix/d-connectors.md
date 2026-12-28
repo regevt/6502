@@ -23,8 +23,11 @@ Pin by pin: [The expansion connector](../computer/11-expansion.md#pinout).
 | Link | Effect |
 | --- | --- |
 | 3–4 | VIA on /IRQ. Fit a Schottky diode, anode on pin 3, cathode on pin 4 |
-| 1–2 | ACIA on /NMI |
-| 2–4 | ACIA joined to the VIA's output (with 3–4: ACIA on /IRQ) |
+| 1–2 | ACIA on /NMI. Fit a jumper: it also keeps /NMI high |
+| 2–4 | Leave open |
+
+/IRQ needs a resistor of 3.3 kΩ or 4.7 kΩ from J1 pin 38 to +5 V
+([The IRQ line](../computer/04-cpu.md#the-irq-line)).
 
 ## J4 and J5: VIA ports
 

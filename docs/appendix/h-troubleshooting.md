@@ -145,6 +145,11 @@ No interrupt arrives:
   `WAI`.
 - The VIA or ACIA is interrupting: disable VIA interrupts.
 
+### The computer hangs when the graphics card is not connected
+
+- Nothing keeps /IRQ high. Connect a resistor of 3.3 kΩ or 4.7 kΩ from J1
+  pin 38 to +5 V ([The IRQ line](../computer/04-cpu.md#the-irq-line)).
+
 ### The computer hangs when the card's interrupt is enabled
 
 - Interrupts are enabled and `irq_vector` still points at the ROM's

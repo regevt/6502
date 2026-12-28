@@ -49,6 +49,8 @@ Added to the board:
 | Speaker | VIA PA0 | [Sound](10-sound-and-sd.md#the-speaker) |
 | SD card socket | VIA PA2–PA5 | [Storage](10-sound-and-sd.md#the-sd-card) |
 | Schottky diode | J3 pins 3–4 | Lets other devices share /IRQ with the VIA ([The IRQ line](04-cpu.md#the-irq-line)) |
+| Jumper | J3 pins 1–2 | Keeps /NMI high |
+| Resistor, 3.3 kΩ or 4.7 kΩ | J1 pin 38 to +5 V | Keeps /IRQ high |
 
 ## Block diagram
 

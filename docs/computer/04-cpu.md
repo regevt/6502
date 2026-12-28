@@ -15,8 +15,8 @@ interrupts. Assemble with `--cpu 65C02`. See
 | --- | --- | --- |
 | 37 | PHI2 in | Oscillator X1 |
 | 40 | /RES | DS1813 reset chip |
-| 4 | /IRQ | J3, 3.3 kΩ pull-up (R4), J1 pin 38 |
-| 6 | /NMI | J3, J1 pin 37 |
+| 4 | /IRQ | J3, J1 pin 38. Add a pull-up ([The IRQ line](#the-irq-line)) |
+| 6 | /NMI | J3, J1 pin 37. Pulled up through J3 pins 1–2 |
 | 2 | RDY | 3.3 kΩ to +5 V |
 | 36 | BE | 3.3 kΩ to +5 V |
 | 38 | /SO | +5 V |
@@ -75,22 +75,29 @@ BASIC through code copied to page 2 ([Interrupts under BASIC](06-basic.md#interr
 
 ### The IRQ line
 
-/IRQ is active low, pulled up by R4 (3.3 kΩ). Devices pull it low with
-open-drain outputs. Jumper block J3 selects which chips are connected:
+/IRQ is active low. Devices pull it low with open-drain outputs. Jumper block J3 selects which chips are connected:
 
 | J3 pins | Joins | Fit for |
 | --- | --- | --- |
 | 3–4 | /IRQ – VIA IRQB | VIA interrupts (the keyboard). Fit a diode, not a jumper (below) |
-| 1–2 | /NMI – ACIA IRQ | ACIA interrupts as NMI |
-| 2–4 | ACIA IRQ – VIA IRQB | With 3–4: ACIA interrupts on /IRQ |
+| 1–2 | /NMI – ACIA IRQ | Always: a jumper. It keeps /NMI high, and lets the ACIA interrupt as NMI |
+| 2–4 | ACIA IRQ – VIA IRQB | Leave open. The W65C22S would drive the ACIA's output high |
+
+R4 (3.3 kΩ to +5 V) pulls up the ACIA's IRQ, J3 pin 2. The jumper on pins 1–2
+lets it pull up /NMI too. Without the jumper, /NMI isn't connected to
+anything, and noise can cause interrupts.
+
+/IRQ has no pull-up on the board. Connect a resistor of 3.3 kΩ or 4.7 kΩ from
+J1 pin 38 to +5 V. Without it, only the graphics card's level shifter keeps
+/IRQ high, and the computer can hang when the card isn't connected.
 
 Devices on J1 reach /IRQ through pin 38.
 
 > **Note:** the W65C22**S** IRQB output is totem-pole: it drives the line
 > high when idle and overrides every other device. Fit a Schottky diode
 > (1N5819 or BAT85) in place of the J3 3–4 jumper, **anode on pin 3
-> (/IRQ), cathode on pin 4 (VIA IRQB)**. The W65C22N has an open-drain IRQB
-> and needs no diode.
+> (/IRQ), cathode on pin 4 (VIA IRQB)**. The W65C22N and the ACIA have
+> open-drain outputs and need no diode.
 
 ### IRQ sequence
 
@@ -111,13 +118,13 @@ at once.
 | ACIA | Status (`$8401`) bit 7 | Reading the status register |
 | Graphics card | Not readable | Writing the bit to IRQ_ACK (`$8803`) |
 
-Both ROMs' handlers treat every interrupt as a key from the VIA. Another
-source needs its own handler in front of them.
+Both ROMs' handlers serve only the keyboard. Another source needs its own
+handler in front of them, which clears the interrupt.
 
 ### NMI
 
 /NMI is edge-triggered: each high-to-low change interrupts, whatever the I
-flag. It is connected only if J3 pins 1–2 join the ACIA. The monitor's NMI
+flag. With J3 pins 1–2 joined, it is the ACIA's interrupt. The monitor's NMI
 handler is a single `RTI`.
 
 ### WAI
