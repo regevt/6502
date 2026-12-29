@@ -32,8 +32,7 @@ Save your program first ([Saving your programs](06-basic.md#saving-your-programs
 
 Switch on with SW1. The screen turns blue with a white cursor.
 
-**Shell:** the speaker beeps, the screen says whether an SD card is ready,
-and the shell prints `#` and waits for a command.
+**Shell:** the screen says whether an SD card is ready, and the shell prints `#` and waits for a command.
 
 **BASIC:** BASIC prints the free memory and its name, then `Ready`.
 

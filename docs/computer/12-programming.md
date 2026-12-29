@@ -84,7 +84,7 @@ These names are known already; you don't need `.import`:
 | Printing | `OUTCH`, `ECHO`, `PRBYTE`, `PRHEX`, `print_str`, `print_inline`, `shell_newline` |
 | Keyboard | `get_char`, `keyboard`, `HAS_KEY_DATA` |
 | Back to the prompt | `shell_return` (shell), `GETLINE` (monitor) |
-| Sound, time | `speaker_beep`, `acia_delay` |
+| Time | `acia_delay` |
 | Interrupts | `irq`, `irq_vector` |
 | Memory, chips | `IN`, `VDP_BASE`, the `VIA_` names in [The VIA](07-via.md), `ACIA_DATA`, `ACIA_STATUS`, `ACIA_COMMAND`, `ACIA_CONTROL` |
 
@@ -127,7 +127,7 @@ Building the monitor writes `6502/boot/generated/rom_defs.s`, with an
 | `GETLINE` | Monitor prompt |
 | `shell_return` | Back to the shell |
 | `irq_vector`, `irq` | IRQ vector and the ROM's handler |
-| `acia_delay`, `speaker_beep` | Serial delay, beep |
+| `acia_delay` | Serial delay |
 | `VIA_*`, `ACIA_*` | Register addresses |
 
 The routines listed in [Appendix A](../appendix/a-computer-reference.md#rom-routines)
@@ -334,4 +334,4 @@ keyboard buffer. A program that enables another interrupt source either:
 | Emulator | Breakpoints, single step and memory view in the **Debugger** tab, with the program's labels and source lines ([Debugging with symbols](../appendix/g-emulator.md#debugging-with-symbols)) |
 | Board | Print values with `PRBYTE`; examine memory with the monitor after a reset (RAM is kept) |
 
-The beep at reset shows that the ROM started.
+The shell's `#` prompt shows that the ROM started.

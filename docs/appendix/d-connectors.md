@@ -37,17 +37,18 @@ Pin by pin: [The expansion connector](../computer/11-expansion.md#pinout).
 | 2 | GND | | | 2 | GND | |
 | 3 | CA1 | Keyboard clock | | 3 | CB1 | |
 | 4 | CA2 | | | 4 | CB2 | |
-| 5 | PA0 | Speaker | | 5 | PB0 | |
-| 6 | PA1 | | | 6 | PB1 | |
-| 7 | PA2 | SD CLK | | 7 | PB2 | |
-| 8 | PA3 | SD /CS | | 8 | PB3 | |
-| 9 | PA4 | SD MISO | | 9 | PB4 | |
-| 10 | PA5 | SD MOSI | | 10 | PB5 | |
-| 11 | PA6 | | | 11 | PB6 | |
-| 12 | PA7 | Keyboard data | | 12 | PB7 | |
+| 5 | PA0 | | | 5 | PB0 | Sound DA0 |
+| 6 | PA1 | Sound BDIR | | 6 | PB1 | Sound DA1 |
+| 7 | PA2 | SD CLK | | 7 | PB2 | Sound DA2 |
+| 8 | PA3 | SD /CS | | 8 | PB3 | Sound DA3 |
+| 9 | PA4 | SD MISO | | 9 | PB4 | Sound DA4 |
+| 10 | PA5 | SD MOSI | | 10 | PB5 | Sound DA5 |
+| 11 | PA6 | Sound BC1 | | 11 | PB6 | Sound DA6 |
+| 12 | PA7 | Keyboard data | | 12 | PB7 | Sound DA7 |
 
 The keyboard's wiring, with its two resistors, is in
-[The keyboard](../computer/09-keyboard.md#connecting-a-keyboard).
+[The keyboard](../computer/09-keyboard.md#connecting-a-keyboard), and the sound chip's in
+[The sound chip](../computer/10-sound-and-sd.md#wiring-the-sound-chip).
 
 ## J6: serial
 

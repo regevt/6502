@@ -44,7 +44,7 @@ If the count never starts, see [The program hangs at WAI](#the-program-hangs-at-
 
 ## Computer
 
-### No beep, no prompt
+### No prompt
 
 - ROM pin 1 is not connected to the ROM switch (GAL pin 18) or SW2, or the
   EEPROM is not programmed.

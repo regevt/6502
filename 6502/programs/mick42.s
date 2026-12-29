@@ -3,7 +3,6 @@
 
 .include "../boot/hardware/via.s"
 .include "../boot/hardware/acia.s"
-.include "../boot/hardware/speaker.s"
 
 .segment "BSS"
 shell_cmd_id: .res 1
@@ -226,7 +225,6 @@ shell_rx_main:
 @shell_block_nak:
   lda #$15                  ; NAK gets started
   jsr acia_print_char
-  JSR speaker_beep               ; Click each time we send a NAK or ACK
   jsr shell_rx_receive_with_timeout  ; Check in loop w/ timeout
   bcc @shell_block_nak     ; Not received yet
   cmp #$01                 ; If we do have char, should be SOH
@@ -245,7 +243,6 @@ shell_rx_main:
   jsr acia_recv_char      ; Checksum - TODO verify this and jump to shell_block_nak to repeat if not matching
   lda #$06                ; ACK the packet
   jsr acia_print_char
-  JSR speaker_beep            ; Click each time we send a NAK or ACK
   jsr acia_recv_char
   cmp #$04                ; EOT char, no more blocks
   beq @shell_rx_done
@@ -265,7 +262,6 @@ shell_rx_main:
 @shell_rx_done:
   lda #$6                 ; ACK the EOT as well.
   jsr acia_print_char
-  JSR speaker_beep             ; Click each time we send a NAK or ACK
   lda #1                  ; wait a moment (printing does not work otherwise..)
   jsr shell_rx_sleep_seconds
 ; jsr shell_rx_print_user_program

@@ -1,5 +1,6 @@
 import { CPU65C02 } from './cpu65c02';
 import { Acia6551 } from './acia6551';
+import { Ay38910 } from './ay38910';
 import { MachineConfig, num, hex4 } from './config';
 import { Device, NullDevice, PicoPort, Ram, Rom } from './device';
 import { Ps2Keyboard } from './ps2keyboard';
@@ -35,6 +36,8 @@ export class Machine {
   readonly acia?: Acia6551;
   /** The SD card socket. The card isn't on the reset line: Reset leaves it as it is. */
   readonly sd?: SdCard;
+  /** The AY-3-8910 sound chip. */
+  readonly sound?: Ay38910;
   /** A block the 6502 wrote to the SD card (offset into the image). */
   onSdWrite: (offset: number, data: Uint8Array) => void = () => {};
   readonly breakpoints = new Set<number>();
@@ -169,6 +172,13 @@ export class Machine {
       this.sd = sd;
     }
 
+    if (config.sound) {
+      const s = config.sound;
+      this.sound = new Ay38910(this.viaNamed(s.via, 'sound'), {
+        dataPort: s.dataPort, controlPort: s.controlPort, bdir: num(s.bdir), bc1: num(s.bc1),
+      }, clock);
+    }
+
     this.serialTerm = new Terminal({ cols: 80, rows: 30, backspace: 'erase', lfImpliesCr: false, scrollback: 5000 });
     if (config.serial) {
       const dev = this.devices.get(config.serial.acia);
@@ -187,6 +197,7 @@ export class Machine {
   reset(): void {
     for (const { rom } of this.bankSelects) this.showBank(rom, rom.home);
     for (const r of this.regions) r.device.reset?.();
+    this.sound?.reset();
     this.keyboard?.clear();
     this.cpu.reset();
   }
@@ -223,6 +234,7 @@ export class Machine {
     const c = cpu.step();
     for (const d of this.tickers) d.tick!(c);
     this.keyboard?.tick(c);
+    this.sound?.tick(c);
     return c;
   }
 

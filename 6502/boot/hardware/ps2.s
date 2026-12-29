@@ -4,7 +4,7 @@
 ;   clock -> VIA CA1, and 4.7k to +5 V
 ;   data  -> VIA PA7, and 4.7k to +5 V
 ;
-; The SD card and the speaker are on port A, too. Reading or writing VIA_PORTA
+; The SD card and the sound chip are on port A, too. Reading or writing VIA_PORTA
 ; clears CA1's flag, and a bit from the keyboard could get lost: all code but
 ; this uses VIA_PORTA_2, the same port without that.
 ;

@@ -32,10 +32,11 @@
 
 | Pin | Function |
 | --- | --- |
-| PA0 | Speaker |
+| PA1, PA6 | Sound chip BDIR, BC1 |
 | PA2, PA3, PA4, PA5 | SD card CLK, /CS, MISO, MOSI |
 | PA7 | Keyboard data |
 | CA1 | Keyboard clock |
+| PB0–PB7 | Sound chip DA0–DA7 |
 
 IFR/IER bits: 7 any/set-clear, 6 T1, 5 T2, 4 CB1, 3 CB2, 2 SR, 1 CA1, 0 CA2.
 
@@ -120,7 +121,7 @@ again.
 | `$FFB8` | `keyboard` | Take a key: `HAS_KEY_DATA` bit 7 set → A holds it |
 | `$FFBB` | `shell_return` | Shell prompt (jump) |
 | `$FFBE` | `GETLINE` | Monitor prompt (jump) |
-| `$FFC1` | `speaker_beep` | Beep |
+| `$FFC1` | | Not used |
 | `$FFC4` | `acia_delay` | Wait one serial byte |
 | `$FFC7` | `irq` | The ROM's interrupt handler (jump) |
 | `$FFCA` | `RESET` | Start the computer again (jump) |

@@ -6,7 +6,7 @@
 .export shell_start, shell_return
 .import monitor                   ; Wozmon, in boot.s
 ; boot.s: names for the assembler (asm_names)
-.import RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, speaker_beep, acia_delay
+.import RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, acia_delay
 .import keyboard, VDP_BASE, ACIA_DATA, ACIA_STATUS, ACIA_COMMAND, ACIA_CONTROL
 .import VIA_PORTA, VIA_PORTA_2, VIA_PORTB, VIA_DDRA, VIA_DDRB, VIA_SR, VIA_ACR, VIA_PCR, VIA_IFR, VIA_IER
 .import VIA_T1C_L, VIA_T1C_H, VIA_T1L_L, VIA_T1L_H, VIA_T2C_L, VIA_T2C_H
@@ -2848,7 +2848,8 @@ help_summaries:
   JUMP keyboard      ; $FFB8
   JUMP shell_return  ; $FFBB
   JUMP GETLINE       ; $FFBE
-  JUMP speaker_beep  ; $FFC1
+  rts                ; $FFC1: was speaker_beep. Older programs that call it just come back
+  .res 2, $EA
   JUMP acia_delay    ; $FFC4
   JUMP irq           ; $FFC7
   JUMP RESET         ; $FFCA
@@ -2878,7 +2879,6 @@ asm_names:
   ROM_NAME HAS_KEY_DATA
   ROM_ROUTINE shell_return
   ROM_ROUTINE GETLINE
-  ROM_ROUTINE speaker_beep
   ROM_ROUTINE acia_delay
   ROM_ROUTINE irq
   ROM_NAME irq_vector

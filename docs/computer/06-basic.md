@@ -128,7 +128,7 @@ Numbers may be decimal or `$` hex.
 
 | Device | Address | Decimal |
 | --- | --- | --- |
-| VIA port B (free) | `$8000` | 32768 |
+| VIA port B (sound chip) | `$8000` | 32768 |
 | VIA port A | `$8001` | 32769 |
 | ACIA data | `$8400` | 33792 |
 | Graphics card console | `$8800` | 34816 |
@@ -163,14 +163,6 @@ Console background (palette entry 4, video address `$1F008`) to red
 ```basic
 10 POKE 34817,1 : POKE 34817,240 : POKE 34817,8 : REM address $1F008
 20 POKE 34818,0 : POKE 34818,15                 : REM colour $0F00
-```
-
-A buzz on the speaker (PA0):
-
-```basic
-10 FOR I = 1 TO 200
-20 POKE 32769,1 : POKE 32769,0
-30 NEXT I
 ```
 
 ### Machine code

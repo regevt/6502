@@ -264,3 +264,4 @@ dialog form { display: flex; flex-direction: column; gap: 12px; }
 .fold.grow > .fold-body > pre { flex: 1 1 0; min-height: 0; overflow: auto; }
 .fold, .fold-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .disasm, .hexdump, #devices { color-scheme: dark; }
+#volume { width: 80px; padding: 0; }

@@ -143,6 +143,17 @@ export interface SerialConfig {
   charGapMicros: number;
 }
 
+/** An AY-3-8910 sound chip on VIA pins. BC2 is at +5 V and its clock is the CPU's. */
+export interface SoundConfig {
+  via: string;
+  /** Port wired to DA0-DA7. */
+  dataPort: PortName;
+  /** Port and pin masks of the two control lines (each with a pull-down resistor). */
+  controlPort: PortName;
+  bdir: Num;
+  bc1: Num;
+}
+
 export interface MachineConfig {
   name: string;
   clockHz: number;
@@ -153,6 +164,7 @@ export interface MachineConfig {
   keyboard?: KeyboardConfig;
   serial?: SerialConfig;
   sdcard?: SdCardConfig;
+  sound?: SoundConfig;
 }
 
 export function num(v: Num | undefined, fallback = 0): number {
@@ -190,6 +202,10 @@ const SDCARD_DEFAULTS: Omit<SdCardConfig, 'via'> = {
   port: 'A', cs: '%00001000', clk: '%00000100', mosi: '%00100000', miso: '%00010000', sdhc: true, initPolls: 1,
 };
 
+const SOUND_DEFAULTS: Omit<SoundConfig, 'via'> = {
+  dataPort: 'B', controlPort: 'A', bdir: '%00000010', bc1: '%01000000',
+};
+
 export function parseConfig(text: string): MachineConfig {
   const cfg = JSON.parse(text) as MachineConfig;
   if (!Array.isArray(cfg.regions)) throw new Error('config: "regions" must be an array');
@@ -208,6 +224,10 @@ export function parseConfig(text: string): MachineConfig {
   }
   if (cfg.serial) cfg.serial = { ...SERIAL_DEFAULTS, ...cfg.serial };
   if (cfg.sdcard) cfg.sdcard = { ...SDCARD_DEFAULTS, ...cfg.sdcard };
+  if (cfg.sound) {
+    cfg.sound = { ...SOUND_DEFAULTS, ...cfg.sound };
+    if (cfg.sound.dataPort === cfg.sound.controlPort) throw new Error('config: sound "dataPort" uses all 8 pins, so "controlPort" must be the other port');
+  }
   for (const r of cfg.regions) {
     const s = num(r.start), e = num(r.end);
     if (s < 0 || e > 0xffff || e < s) throw new Error(`config: bad region ${r.name ?? r.type} ${r.start}-${r.end}`);

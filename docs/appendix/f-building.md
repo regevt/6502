@@ -11,7 +11,7 @@
 | `6502/rom.bin` | EEPROM image: BASIC, then the shell and monitor (built) |
 | `6502/boot/` | Shell and monitor ROM: `boot.s` (reset, monitor, keyboard), `shell.s` (the shell), `boot.cfg`, `Makefile` |
 | `6502/boot/backup/` | The earlier `boot.s`, which starts in the monitor, and `shell.s` as a program. Not built |
-| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `speaker.s`, `keyboard.s` (in the ROM); `SD.s` (in the ROM and the hardware library); `font.s`, the 8×8 font for the graphics programs |
+| `6502/boot/hardware/` | Drivers: `acia.s`, `via.s`, `keyboard.s` (in the ROM); `SD.s` (in the ROM and the hardware library); `font.s`, the 8×8 font for the graphics programs |
 | `6502/boot/utils/` | Utilities in the ROM and the hardware library: `console.s` (printing text and numbers) |
 | `6502/boot/generated/` | The ROM's symbols for programs, `rom_defs.s` and `rom_defs.o` (built) |
 | `6502/basic/` | BASIC ROM: `basic.s` (EhBASIC), `min_mon.s` (this machine's I/O), `basic.cfg`, `Makefile` |

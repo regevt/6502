@@ -355,13 +355,11 @@ serial port and the screen.
 
 At reset the ROM:
 
-1. sets the VIA: the keyboard's interrupt (CA1), port B input, PA0
-   output (speaker);
+1. sets the VIA: the keyboard's interrupt (CA1), port B input;
 2. sets the ACIA to 19,200 baud, 8N1, no interrupts;
 3. resets the graphics card's display (below);
 4. sets `irq_vector` to the keyboard handler `irq`, then enables interrupts;
-5. beeps;
-6. starts the shell. `mon` then starts the monitor, which prints `\` and
+5. starts the shell. `mon` then starts the monitor, which prints `\` and
    waits for a line.
 
 The graphics card is not on the reset line. The monitor's `video_reset`
@@ -437,7 +435,7 @@ for a line.
 | `rts` | Back to the prompt. The stack must be as it was at the start: every `PHA` pulled, no `JSR` left open |
 | `jmp GETLINE` | Back to the prompt, from anywhere (the stack is left as it is) |
 | `jmp shell_return` | To the shell, from anywhere |
-| `jmp ($FFFC)` | Restart the computer: full reset sequence, beep, then the shell |
+| `jmp ($FFFC)` | Restart the computer: full reset sequence, then the shell |
 
 The addresses of `GETLINE` and `shell_return` change when the ROM changes; import them from
 `rom_defs` ([Calling the ROM](12-programming.md#calling-the-rom)). Pressing
@@ -479,7 +477,6 @@ import them from `rom_defs`. Their addresses are in
 | `PRHEX` | Print the low 4 bits of A as one hex digit | A changed |
 | `keyboard` | Take a key from the keyboard buffer. If `HAS_KEY_DATA` bit 7 is set afterwards, A holds the key | A, X changed |
 | `acia_delay` | Wait one serial byte time (about 3,100 cycles) | All kept |
-| `speaker_beep` | Beep | A changed; ends with `CLI` |
 | `GETLINE` | Restart the prompt (jump, don't call) | |
 
 There is no routine that waits for a key from both sources; the

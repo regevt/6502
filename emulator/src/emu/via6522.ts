@@ -15,7 +15,7 @@ export class Via6522 implements Device {
   private t1armed = false; private t2armed = false;
   private ca1 = false; private cb1 = false;
   private listeners: PinListener[] = [];
-  private lastA = -1; private lastB = -1;
+  private lastA = -1; private lastB = -1; private lastDdr = -1;
 
   /** External drive on pins configured as inputs (pull-ups read as 1). */
   inputA: () => number = () => 0xff;
@@ -45,8 +45,10 @@ export class Via6522 implements Device {
 
   private emit(): void {
     const a = this.outputPins('A'), b = this.outputPins('B');
-    if (a === this.lastA && b === this.lastB) return;
-    this.lastA = a; this.lastB = b;
+    // A pin turned into an output at the level it floated at still matters to a chip with a pull-down.
+    const ddr = (this.ddra << 8) | this.ddrb;
+    if (a === this.lastA && b === this.lastB && ddr === this.lastDdr) return;
+    this.lastA = a; this.lastB = b; this.lastDdr = ddr;
     for (const l of this.listeners) l(a, b);
   }
 

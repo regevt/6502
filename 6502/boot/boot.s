@@ -7,14 +7,13 @@
 .export VIA_PORTA, VIA_PORTA_2, VIA_DDRA, VDP_BASE
 .exportzp HAS_KEY_DATA
 ; for the assembler's list of names (shell.s)
-.export RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, speaker_beep, acia_delay
+.export RESET, ECHO, PRBYTE, PRHEX, GETLINE, IN, irq, irq_vector, acia_delay
 .export ACIA_COMMAND, ACIA_CONTROL, VIA_PORTB, VIA_DDRB, VIA_SR, VIA_ACR, VIA_PCR
 .export VIA_IFR, VIA_IER, VIA_T1C_L, VIA_T1C_H, VIA_T1L_L, VIA_T1L_H, VIA_T2C_L, VIA_T2C_H
 .import shell_start, shell_return
 
 .include "hardware/acia.s"
 .include "hardware/via.s"
-.include "hardware/speaker.s"
 
 .segment "CODE"
 
@@ -46,9 +45,8 @@ RESET:
     STA VIA_IER
 
     ; Port A
-    lda #$01
-    sta VIA_DDRA                ; Set PA0 OUTPUT; PA7 is the keyboard
-    lda #$00                    
+    lda #$00
+    sta VIA_DDRA                ; all inputs; SD.s makes its own pins outputs
     sta VIA_PORTA
 
     ; Port B
@@ -81,7 +79,6 @@ RESET:
     ; is switched off by video_reset, so it can't reach the keyboard handler.
     CLI
 
-    JSR     speaker_beep
     JMP     shell_start
 
 monitor:                    ; Wozmon

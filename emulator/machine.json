@@ -51,6 +51,14 @@
     "sdhc": true
   },
 
+  "sound": {
+    "via": "via",
+    "dataPort": "B",
+    "controlPort": "A",
+    "bdir": "%00000010",
+    "bc1": "%01000000"
+  },
+
   "serial": {
     "acia": "acia",
     "charGapMicros": 600

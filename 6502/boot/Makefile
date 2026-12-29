@@ -19,7 +19,7 @@ boot.bin boot.dbg: $(OBJECTS) boot.cfg
 		-C $(CURDIR)/boot.cfg \
 		$(OBJECTS)
 
-boot.o: boot.s hardware/acia.s hardware/via.s hardware/speaker.s hardware/keyboard.s hardware/ps2.s
+boot.o: boot.s hardware/acia.s hardware/via.s hardware/keyboard.s hardware/ps2.s
 	ca65 \
 		--cpu 65C02 \
 		--debug-info \

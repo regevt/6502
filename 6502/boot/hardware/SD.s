@@ -451,7 +451,7 @@ via_setup:
   lda #(SD_CS | SD_MOSI)          ; card not selected, data line high
   sta VIA_PORTA_2
   lda VIA_DDRA                    ; our three pins are outputs, MISO an input;
-  ora #(SD_CS | SD_MOSI | SD_CLK) ; the other pins (the speaker on PA0) stay
+  ora #(SD_CS | SD_MOSI | SD_CLK) ; the other pins (the sound chip's) stay
   and #<~SD_MISO                  ; as they were
   sta VIA_DDRA
   stz io_loaded_ok                ; io_buffer holds nothing yet

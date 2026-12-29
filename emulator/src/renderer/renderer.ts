@@ -10,6 +10,7 @@ import { Acia6551 } from '../emu/acia6551';
 import { Fat, FatEntry } from '../emu/fat';
 import { SymbolFile, SymbolTable } from '../emu/symbols';
 import { DebugAdapter, StopKind } from './dap';
+import { AudioOut } from './audio';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -24,6 +25,7 @@ let cyclesThisSecond = 0;
 let secondStart = performance.now();
 let lastStop = '';
 const heldKeys = new Set<string>();
+const audio = new AudioOut();
 
 // ---------------------------------------------------------------- setup
 
@@ -69,6 +71,7 @@ async function loadMachine(text: string, path: string): Promise<void> {
     ($('config-text') as HTMLTextAreaElement).value = text;
     $('config-path').textContent = path;
     $('machine-name').textContent = cfg.name;
+    $('volume-group').hidden = !m.sound;
     setupScreen();
     renderMap();
     renderBreakpoints();
@@ -455,6 +458,7 @@ function tick(now: number): void {
       reason = m.run(Math.round((m.config.clockHz * dt * speed) / 1000));
     }
     cyclesThisSecond += m.cpu.cycles - before;
+    audio.pump(m.sound, speed);
     if (reason === 'breakpoint') { pause(`Breakpoint at $${hex4(m.cpu.pc)}`, 'breakpoint'); }
     else if (reason === 'stepover' || reason === 'step') { pause(`Paused at $${hex4(m.cpu.pc)}`, 'step'); }
     else if (reason === 'stopped') { pause('CPU executed STP', 'exception'); }
@@ -548,6 +552,12 @@ $<HTMLSelectElement>('speed').onchange = e => {
   const v = (e.target as HTMLSelectElement).value;
   speed = v === 'max' ? 'max' : parseFloat(v);
 };
+const volumeEl = $<HTMLInputElement>('volume');
+volumeEl.oninput = () => { audio.volume = Number(volumeEl.value) / 100; };
+volumeEl.onchange = () => { window.host.setUiSetting('volume', Number(volumeEl.value)); canvas.focus(); };
+window.host.uiSettings().then(u => {
+  if (typeof u.volume === 'number') { volumeEl.value = String(u.volume); audio.volume = u.volume / 100; }
+});
 window.addEventListener('keydown', e => {
   if (document.activeElement === canvas || document.activeElement === serialEl) return;
   // F5 (or F9) run/pause, F10 step, F11 step over.
@@ -735,6 +745,17 @@ function drawDebug(now: number): void {
     const log = m.sd.log.slice(-8).map(l => `  ${l.cmd.padEnd(7)} ${l.arg.toString(16).padStart(8, '0')} -> ${l.response}`);
     dev.push(`SD card  ${m.sd.state}${sdImagePath ? `\n  image ${sdImagePath}` : ''}${log.length ? '\n  last commands:\n' + log.join('\n') : ''}`);
   }
+  if (m.sound) {
+    const s = m.sound, r = s.regs, off = (bit: number) => (r[7] >> bit) & 1;
+    const lines = ['A', 'B', 'C'].map((name, ch) => {
+      const src = [off(ch) ? '' : `tone ${s.toneHz(ch).toFixed(1)} Hz`, off(ch + 3) ? '' : 'noise'].filter(Boolean).join(' + ') || 'no tone or noise';
+      return `  ${name}  volume ${r[8 + ch] & 0x10 ? `envelope (${s.envelopeLevel()})` : r[8 + ch]}, ${src}`;
+    });
+    dev.push(`AY-3-8910  ${s.mode}, register ${s.address < 0 ? 'none (bits 4-7 were set)' : s.address}\n` +
+      `  R0-7   ${[...r.slice(0, 8)].map(hex2).join(' ')}\n  R8-15  ${[...r.slice(8)].map(hex2).join(' ')}\n${lines.join('\n')}` +
+      (s.longWrites ? `\n  ! ${s.longWrites} write pulses longer than the chip's 10 µs limit` : '') +
+      (s.conflicts ? `\n  ! ${s.conflicts} reads while the VIA's data pins were outputs` : ''));
+  }
   $('devices').textContent = dev.join('\n\n');
 }
 
@@ -870,6 +891,10 @@ function renderMap(): void {
       : `${k.mode === 'ascii' ? 'PS/2 keyboard via ATmega ASCII adapter' : 'PS/2 keyboard (raw scancodes)'} → ${k.via} port ${k.dataPort}, strobe ${k.interrupt}` +
       (k.enablePort ? `, enabled by port ${k.enablePort} mask $${hex2(num(k.enableMask))} (${k.enableActiveHigh === false ? 'active low' : 'active high'})` : '') +
       (k.extendedPrefix ? ', sends E0 for extended keys' : ''));
+  }
+  if (cfg.sound) {
+    const s = cfg.sound, pin = (v: string | number) => `P${s.controlPort}${Math.log2(num(v))}`;
+    hw.push(`AY-3-8910 → ${s.via}: data port ${s.dataPort}, BDIR ${pin(s.bdir)}, BC1 ${pin(s.bc1)}, clock ${(cfg.clockHz / 1e6).toFixed(4)} MHz`);
   }
   if (cfg.serial) hw.push(`Serial console ↔ ${cfg.serial.acia}`);
   $('map-hw').textContent = hw.join('\n');

@@ -12,7 +12,7 @@
 | Parallel I/O | W65C22S VIA: two 8-bit ports, two timers, shift register |
 | Keyboard | PS/2, on two wires of VIA port A |
 | Display | Graphics card: 80×30 text console at 640×480, or 320×240 graphics with 2 layers and 64 sprites; VGA or SCART RGB |
-| Sound | Speaker on a VIA pin, square waves only |
+| Sound | AY-3-8910: 3 tones, noise and an envelope, mono line-out |
 | Storage | SD card socket on VIA port A (SPI by software) |
 | Expansion | 40-pin connector with the full bus |
 | ROM software | Wozmon-style monitor; Enhanced BASIC 2.22p5 |
@@ -25,7 +25,7 @@
 | U1 | WDC W65C02S | CPU |
 | U9 | HM62256 or CY62256 | 32 KB static RAM |
 | U8 | AT28C256 | 32 KB EEPROM |
-| U3 | WDC W65C22S | VIA: keyboard, speaker, SD card |
+| U3 | WDC W65C22S | VIA: keyboard, sound chip, SD card |
 | U6 | WDC W65C51N | ACIA: serial port |
 | U2 | 74LS138 | I/O slot decoder |
 | U4 | 74LS00 | RAM and ROM selects, RAM write strobe |
@@ -46,7 +46,7 @@ Added to the board:
 | --- | --- | --- |
 | Raspberry Pi Pico 2 graphics card | J1, I/O slot 2 (`$8800`) | [Text console and graphics](../graphics-card/README.md) |
 | PS/2 keyboard | VIA PA7, CA1 (J4) | [Keyboard](09-keyboard.md) |
-| Speaker | VIA PA0 | [Sound](10-sound-and-sd.md#the-speaker) |
+| AY-3-8910 sound chip | VIA PB0–PB7, PA1, PA6; CLK and /RES on J1 | [Sound chip](10-sound-and-sd.md#the-sound-chip) |
 | SD card socket | VIA PA2–PA5 | [Storage](10-sound-and-sd.md#the-sd-card) |
 | Schottky diode | J3 pins 3–4 | Lets other devices share /IRQ with the VIA ([The IRQ line](04-cpu.md#the-irq-line)) |
 | Jumper | J3 pins 1–2 | Keeps /NMI high |
@@ -73,9 +73,9 @@ Added to the board:
                          └──│         │   │         │   └──────┬──────┘
                             └┬───┬───┬┘   └────┬────┘          │
                              │   │   │         │ J6        VGA / SCART
-                        PA7+CA1  │  PA0     serial
+                        PA7+CA1  │  PB0-7   serial
                          │    PA2-PA5  │
-                  PS/2 keyboard  SD   speaker
+                  PS/2 keyboard  SD   sound chip
 ```
 
 ## Clock-dependent figures

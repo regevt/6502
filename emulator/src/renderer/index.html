@@ -34,6 +34,10 @@
       <button id="btn-sd-insert" title="Put a disk image in the SD socket">Insert…</button>
       <button id="btn-sd-eject" title="Take the card out">Eject</button>
     </div>
+    <div class="group" id="volume-group" hidden>
+      <label for="volume">Volume</label>
+      <input type="range" id="volume" min="0" max="100" value="50" title="Loudness of the AY-3-8910 sound chip">
+    </div>
     <div class="group">
       <button id="btn-load-bin" title="Copy a binary file into memory (its .dbg file, if any, gives the debugger its symbols)">Load binary…</button>
       <button id="btn-reload-bin" title="Reset, then load the last binary again, at the same address, with its symbols" disabled>Reload</button>

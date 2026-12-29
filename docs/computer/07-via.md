@@ -72,13 +72,13 @@ that goes with it. `LDA #$7F`, `STA VIA_IER` disables all VIA interrupts.
 
 | Pin | Function | Direction |
 | --- | --- | --- |
-| PA0 | Speaker | Out |
-| PA1 | Free | |
+| PA0 | Free | |
+| PA1 | Sound chip BDIR | Out |
 | PA2 | SD card CLK | Out |
 | PA3 | SD card /CS | Out |
 | PA4 | SD card MISO | In |
 | PA5 | SD card MOSI | Out |
-| PA6 | Free | |
+| PA6 | Sound chip BC1 | Out |
 | PA7 | Keyboard data | In |
 | CA1 | Keyboard clock | Interrupt |
 | CA2 | Free | |
@@ -87,7 +87,7 @@ that goes with it. `LDA #$7F`, `STA VIA_IER` disables all VIA interrupts.
 
 | Pin | Function | Direction |
 | --- | --- | --- |
-| PB0–PB7 | Free | |
+| PB0–PB7 | Sound chip DA0–DA7 | Out |
 | CB1, CB2 | Free | |
 
 Header pinouts are in [Connectors](../appendix/d-connectors.md#j4-and-j5-via-ports).

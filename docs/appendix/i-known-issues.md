@@ -1,11 +1,5 @@
 # I. Known issues
 
-## Monitor ROM
-
-| Issue | Where | Effect | Fix |
-| --- | --- | --- | --- |
-| `speaker_beep` uses addresses, not constants | `6502/boot/hardware/speaker.s`: `ORA %00000001`, `AND %11111110` | ORs and ANDs port A with the bytes at `$01` and `$FE`, which can change other port A pins | `ORA #%00000001`, `AND #%11111110` |
-
 ## BASIC ROM
 
 | Issue | Where | Effect | Fix |

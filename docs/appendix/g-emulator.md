@@ -164,6 +164,8 @@ connected, and VS Code follows them.
   "keyboard": { "via": "via", "mode": "ps2", "dataPort": "A", "dataPin": "%10000000", "interrupt": "CA1" },
   "sdcard":   { "via": "via", "port": "A", "cs": "%00001000", "clk": "%00000100",
                 "mosi": "%00100000", "miso": "%00010000", "image": "sd.img" },
+  "sound":    { "via": "via", "dataPort": "B", "controlPort": "A",
+                "bdir": "%00000010", "bc1": "%01000000" },
   "serial":   { "acia": "acia", "charGapMicros": 600 }
 }
 ```
@@ -181,6 +183,7 @@ connected, and VS Code follows them.
 | `rgb333` | `true`: colours rounded to the card's 3-bit output. `false`: full 12-bit colours |
 | `bankSelect` | The ROM switch: writes to these addresses select the bank |
 | `symbols` | ROM debug file(s) for the debugger: a path, or bank name to path |
+| `sound` | The AY-3-8910 sound chip: `dataPort` has its data pins, `bdir` and `bc1` are its control pins on `controlPort`. Leave it out for a computer without one |
 | `charGapMicros` | Gap between characters for **Send to serial…** |
 | `typeGapMicros` | Gap between keys for **Type file…** (30 ms) |
 | Unmapped reads | Return `$FF` (`unmappedValue`) |
@@ -197,6 +200,31 @@ shifter speed, marginal timing or supply noise.
 | --- | --- | --- |
 | CPU writes in the middle of a frame | Land on the current line | Land up to 2 lines later (VGA), 1 (TV) |
 | Copper | Exact | Exact |
+
+## Sound chip
+
+The emulator has an AY-3-8910 sound chip, connected like this:
+
+| Sound chip | Connected to |
+| --- | --- |
+| DA0–DA7 | VIA PB0–PB7 |
+| BDIR | VIA PA1, with 10 kΩ to ground |
+| BC1 | VIA PA6, with 10 kΩ to ground |
+| BC2 | +5 V |
+| Clock | CLK, 1.8432 MHz |
+| /RESET | /RES |
+| Analog A, B and C | Joined: mono |
+
+You hear it on your computer's speakers. Set the loudness with **Volume** in
+the toolbar.
+
+- With **Speed** at 2× the notes are an octave higher. At **Max** there is no sound.
+- **Pause** stops the sound. **Reset** silences the chip.
+- The **Debugger** tab shows the registers under **Devices**, with the note,
+  volume and noise of each channel.
+- A line that starts with `!` there means your program would go wrong on the
+  real chip: a write pulse longer than 10 µs, or a read while port B was still
+  set to output.
 
 ## SD card
 

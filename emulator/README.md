@@ -38,7 +38,7 @@ npm install              # first time only
 npm start                # build and launch, without Chromium's sandbox (see below)
 npm run dist             # build release/*.deb
 npm run icon             # re-render build/icon.png from build/icon.svg
-npm run desktop          # dock/launcher icon for npm start (GNOME takes it from a .desktop file)
+npm run desktop          # applications-menu shortcut (launch.sh) and dock icon; run it again if this folder moves
 npm test                 # VGA console tests, then a headless boot of ../6502/rom.bin
 npm run typecheck
 ```
@@ -243,6 +243,21 @@ the card open isn't told: start it again after changing files.
 routines it imports, in `src/test/fixtures/sd-stubs.s`) and runs it against
 an emulated card. What the emulator can't show: electrical problems such as
 pull-ups, level shifting or marginal clock timing.
+
+### Sound chip
+
+`sound` puts an AY-3-8910 on VIA port pins: DA0–DA7 on `dataPort`, BDIR and
+BC1 on the `bdir` and `bc1` pins of `controlPort`, BC2 at +5 V. In machine.json
+that's PB0–PB7, PA1 and PA6. BDIR and BC1 have pull-down resistors, so the chip
+does nothing until the VIA drives them. The chip's clock is `clockHz` and it is
+on the reset line. A, B and C are mixed to mono; its own I/O ports have nothing
+connected and read `$FF` as inputs. Leave `sound` out for a machine without one.
+
+The sound plays on the computer's speakers, about 0.1 s late; **Volume** is in the
+toolbar. The pitch follows the Speed setting, and **Max** is silent. The Debugger
+tab lists the registers and what each channel plays. It also counts two things that
+fail on the real chip: write pulses longer than 10 µs, and reads while the VIA's data
+pins are still outputs.
 
 ### High/low ROM switch
 
